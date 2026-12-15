@@ -45,7 +45,8 @@ function withCleanupError(result: Result, cleanupError: string | undefined): Res
 async function timedOut(ctx: Ctx, { id, spec }: Launch): Promise<Result> {
   const cleanupError = await stopQuietly(ctx, spec.label);
   const tail = await tailLines(spec.logPath, TAIL_LINES);
-  const error = `${id} did not connect within ${ctx.cfg.waitSeconds} s; stopped it.`;
+  const outcome = cleanupError === undefined ? 'stopped it' : 'could not stop it';
+  const error = `${id} did not connect within ${ctx.cfg.waitSeconds} s; ${outcome}.`;
   const text = [error, `Last log lines (${spec.logPath}):`, ...tail].join('\n');
   return withCleanupError(failed(error, { tail, logPath: spec.logPath }, text), cleanupError);
 }

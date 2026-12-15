@@ -86,7 +86,7 @@ describe('on', () => {
     expect(f.fake.calls).toContain(`stop:${f.appLabel}`);
     expect(r.text).toContain('boom: something failed');
     expect(r.data).toMatchObject({
-      error: expect.stringContaining('did not connect'),
+      error: expect.stringContaining('did not connect within 0.3 s; stopped it.'),
       tail: ['boom: something failed'],
     });
     expect(existsSync(sidecarPath(f.stateDir, f.appLabel))).toBe(false);
@@ -99,9 +99,10 @@ describe('on', () => {
     const r = await runOn(f.ctx({ waitSeconds: 0.3 }), { id: 'app' });
     expect(r.ok).toBe(false);
     expect(r.data).toMatchObject({
-      error: expect.stringContaining('did not connect'),
+      error: expect.stringContaining('did not connect within 0.3 s; could not stop it.'),
       cleanupError: expect.stringContaining('bootout broke'),
     });
+    expect(r.text).not.toContain('stopped it');
     expect(r.text).toContain('bootout broke');
   });
 
