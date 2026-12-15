@@ -1,10 +1,49 @@
 # duet-reach
 
-Turn `claude remote-control` servers on and off per repo on macOS, so Claude Duet can open a session in any repo without anyone typing in a terminal.
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
+![Platform: macOS](https://img.shields.io/badge/platform-macOS-lightgrey.svg)
+![Node >= 18.3](https://img.shields.io/badge/node-%3E%3D18.3-brightgreen.svg)
 
-## Problem
+Turn `claude remote-control` servers on and off per repo on macOS, so Claude Duet can open a
+session in any repo without anyone typing in a terminal.
 
-Claude Duet can only open a session in a repo if `claude remote-control` is already running in that folder. Leaving one server running for every repo means too many background processes. `duet-reach` starts a server for one repo on request and stops it when you are done. Servers run under launchd, so they do not depend on the shell that started them.
+- **One repo, one server, on demand.** Start a server where you need it and stop it when you're
+  done, instead of leaving one running for every repo.
+- **Survives on its own.** Each server is a launchd job: it outlives the session that started it
+  and comes back after a crash. After a reboot, everything is off.
+- **Built for an agent to drive.** Repo ids instead of paths, a `--json` mode on every command,
+  honest exit codes.
+
+## Quick start
+
+```sh
+npm i -g duet-reach
+duet-reach init --root ~/projects --root ~/work
+duet-reach doctor
+duet-reach on my-repo      # prints the session URL once Duet can reach it
+duet-reach off my-repo
+```
+
+Before the first `on`, do the [one-time setup](#one-time-setup) below.
+
+## How it works
+
+```
+Claude Duet ──message──▶ entry-point session (always on, on your Mac)
+                              │  runs: duet-reach on my-repo
+                              ▼
+                         duet-reach ──▶ launchd job for my-repo
+                                            │  runs: claude remote-control
+                                            ▼
+Claude Duet ◀──opens a session in my-repo── server (in the repo's folder)
+```
+
+1. `on` checks the repo (inside your roots, trusted by Claude Code, under the server cap), writes a
+   launchd job for it and starts it.
+2. launchd runs `claude remote-control` in the repo's folder, so project settings and tools load
+   as they would in a terminal there.
+3. `on` watches the server's log and returns once the server has connected, with the session URL.
+4. `off` removes the job and waits until the server is gone.
 
 ## Install
 
@@ -14,12 +53,17 @@ Requires macOS and Node 18.3 or newer.
 npm i -g duet-reach
 ```
 
-Install globally rather than using `npx` for daily use. `npx` works for one-off commands, but the entry-point session's allow-list (see below) matches the `duet-reach` command name, and a global install keeps that name on the PATH.
+Install globally rather than using `npx` for daily use. `npx` works for one-off commands, but the
+entry-point session's allow-list (see below) matches the `duet-reach` command name, and a global
+install keeps that name on the PATH.
 
 ## One-time setup
 
 1. Run `claude remote-control` once by hand in a terminal and accept its consent prompt.
-2. Run `claude` once in each repo you want to reach and accept the folder trust prompt. With no terminal, an untrusted folder makes the server exit with "Workspace not trusted" ([docs](https://code.claude.com/docs/en/remote-control)). `duet-reach on` refuses repos that are not trusted yet.
+2. Run `claude` once in each repo you want to reach and accept the folder trust prompt. With no
+   terminal, an untrusted folder makes the server exit with "Workspace not trusted"
+   ([docs](https://code.claude.com/docs/en/remote-control)). `duet-reach on` refuses repos that are
+   not trusted yet.
 3. Point `duet-reach` at the folders that hold your repos:
 
 ```sh
@@ -27,7 +71,11 @@ duet-reach init --root ~/projects --root ~/work
 duet-reach doctor
 ```
 
-`init` writes `~/.config/duet-reach/config.json` (or under `XDG_CONFIG_HOME`). Options: `--depth <n>` (how deep to look for repos, default 3) and `--yes` (overwrite an existing config). Relative roots are saved as absolute paths. Two roots may not share a folder name (for example `~/a/projects` and `~/b/projects`), because repo ids start with the root's folder name; `init` refuses such roots and `doctor` reports them in an existing config.
+`init` writes `~/.config/duet-reach/config.json` (or under `XDG_CONFIG_HOME`). Options:
+`--depth <n>` (how deep to look for repos, default 3) and `--yes` (overwrite an existing config).
+Relative roots are saved as absolute paths. Two roots may not share a folder name (for example
+`~/a/projects` and `~/b/projects`), because repo ids start with the root's folder name; `init`
+refuses such roots and `doctor` reports them in an existing config.
 
 ## Commands
 
@@ -40,33 +88,57 @@ duet-reach status [id]     # managed servers, or one repo
 duet-reach doctor          # check config, roots, claude and trust
 ```
 
-An id is the repo path relative to its root, prefixed with the root folder name, for example `projects/team/my-repo`. Any unique suffix works (`my-repo`). An ambiguous suffix is an error that lists the matches.
+An id is the repo path relative to its root, prefixed with the root folder name, for example
+`projects/team/my-repo`. Any unique suffix works (`my-repo`). An ambiguous suffix is an error that
+lists the matches.
+
+### JSON output
 
 Add `--json` to any command for machine-readable output. The JSON is the command's data only:
 
 - Every failure has an `error` string. Refusals (failed preflight checks) also carry `checks`.
 - `list` returns `{ repos, missingRoots, warnings }`.
-- `on` success returns `id`, `label`, `state`, `pid`, `environmentId`, `sessionUrl`, `logPath`, `warnings` (always present, may be empty) and `alreadyRunning`.
+- `on` success returns `id`, `label`, `state`, `pid`, `environmentId`, `sessionUrl`, `logPath`,
+  `warnings` (always present, may be empty) and `alreadyRunning`.
 - `off <id>` returns `{ id, wasRunning }`. `off --all` returns `{ stopped, failed }`.
-- `status` returns `{ servers }`: a list of rows with `id`, `state`, `pid`, `since`, `runs`, `lastExit`, `logPath`, `environmentId` and `sessionUrl`. `status <id>` returns the same shape with one row.
+- `status` returns `{ servers }`: a list of rows with `id`, `state`, `pid`, `since`, `runs`,
+  `lastExit`, `logPath`, `environmentId` and `sessionUrl`. `status <id>` returns the same shape
+  with one row.
 
-Fields with no value (for example `pid` before launchd reports one) are left out of the JSON.
+Fields with no value (for example `pid` before launchd reports one, or `sessionUrl` on an idle
+server) are left out of the JSON.
 
-After a fresh start, `on` returns `state: "on"` and `alreadyRunning: false`. If the repo is already running, `on` returns ok without restarting it: `alreadyRunning` is `true`, `warnings` is empty, and the status fields `since`, `runs` and `lastExit` are added. Read `state` in that case: the server may be crash-looping.
+After a fresh start, `on` returns `state: "on"` and `alreadyRunning: false`. If the repo is already
+running, `on` returns ok without restarting it: `alreadyRunning` is `true`, `warnings` is empty,
+and the status fields `since`, `runs` and `lastExit` are added. Read `state` in that case: the
+server may be crash-looping.
+
+### States
+
+| State           | Meaning                                                                                                      |
+| --------------- | ------------------------------------------------------------------------------------------------------------ |
+| `on`            | Server reachable (a session may or may not be attached; `status` shows `(idle)` when none is)                |
+| `starting`      | Loaded, not connected yet                                                                                    |
+| `crash-looping` | Loaded, but restarting repeatedly (3 or more `Serving` log lines in 5 minutes, none followed by `Connected`) |
+| `off`           | Not loaded                                                                                                   |
 
 ## Usage with Claude Duet
 
-1. Keep one always-on "entry-point session" on the Mac, started in a dedicated folder (see next section).
+1. Keep one always-on "entry-point session" on the Mac, started in a dedicated folder (see next
+   section).
 2. From Duet, message that session, for example:
    - "List my repos."
    - "Turn on my-repo."
    - "Turn off my-repo."
-3. The session runs `duet-reach on my-repo`, which prints the session URL once the server has connected (up to 45 s).
-4. Open the new session in that repo from Duet. When finished, ask the entry-point session to turn it off.
+3. The session runs `duet-reach on my-repo`, which prints the session URL once the server has
+   connected (up to 45 s).
+4. Open the new session in that repo from Duet. You can close it and open new ones while the
+   server is on. When finished, ask the entry-point session to turn it off.
 
-## Locking down the entry-point session
+### Locking down the entry-point session
 
-The entry-point session needs a shell, so what it is allowed to run is the real security boundary. Start it in a dedicated folder whose `.claude/settings.json` allows only these commands:
+The entry-point session needs a shell, so what it is allowed to run is the real security boundary.
+Start it in a dedicated folder whose `.claude/settings.json` allows only these commands:
 
 ```json
 {
@@ -84,43 +156,73 @@ The entry-point session needs a shell, so what it is allowed to run is the real 
 
 Never run this session with bypassPermissions.
 
-`duet-reach` has its own guards (below), but they only constrain the CLI. They do not limit a session that has a general shell, so the allow-list is what actually protects you.
+`duet-reach` has its own guards (below), but they only constrain the CLI. They do not limit a
+session that has a general shell, so the allow-list is what actually protects you.
 
 ## Security model
 
-- Input is a repo id only: never a path, never extra flags. For `on` and `status`, the id must match a scanned repo. `off <id>` also matches managed servers by their saved id, so it can stop a repo whose folder was moved or deleted. It tries an exact id first (managed, then scanned) and only then a suffix across both, so `foo` never stops a running `x/foo` when a repo with id `foo` exists.
+- Input is a repo id only: never a path, never extra flags. For `on` and `status`, the id must
+  match a scanned repo. `off <id>` also matches managed servers by their saved id, so it can stop a
+  repo whose folder was moved or deleted. It tries an exact id first (managed, then scanned) and
+  only then a suffix across both, so `foo` never stops a running `x/foo` when a repo with id `foo`
+  exists.
 - The repo's real path (symlinks resolved) must sit inside a configured root.
 - Child processes are started with a fixed argument list and no shell.
 - No network listener and no port are opened.
-- launchd plists live in the tool's state folder (`~/.local/state/duet-reach/`), never in `~/Library/LaunchAgents`.
+- launchd plists live in the tool's state folder (`~/.local/state/duet-reach/`), never in
+  `~/Library/LaunchAgents`.
+
+To report a vulnerability, see [SECURITY.md](./SECURITY.md).
 
 ## Behaviour
 
-States shown by `list` and `status`:
-
-| State           | Meaning                                                                                                      |
-| --------------- | ------------------------------------------------------------------------------------------------------------ |
-| `on`            | Server reachable (a session may or may not be attached; `status` shows `(idle)` when none is)                |
-| `starting`      | Loaded, not connected yet                                                                                    |
-| `crash-looping` | Loaded, but restarting repeatedly (3 or more `Serving` log lines in 5 minutes, none followed by `Connected`) |
-| `off`           | Not loaded                                                                                                   |
-
 - **Reboot or login:** everything is off. Nothing starts by itself.
-- **Crash:** launchd restarts the server and it reattaches the same session. A server that had been running a while came back after about 3 s (observed in the owner's end-to-end test, 2026-12-15); the 30 s throttle only applies when it crashes right after starting (design spike, see `docs/superpowers/specs/2026-12-15-duet-reach-design.md` section 3).
-- **Start timeout:** if the server does not connect within 45 s, `on` stops it, removes it and prints the last log lines.
-- **Cap:** at most 5 servers run at once (configurable). At the cap, `on` fails and lists what is running by repo id (or by internal launchd label, `dev.duetreach.<slug>.<hash>`, if its saved id is missing). It never stops anything for you.
+- **Crash:** launchd restarts the server and it reattaches the same session. A server that had been
+  running a while came back after about 3 s (observed in the owner's end-to-end test, 2026-12-15);
+  the 30 s throttle only applies when it crashes right after starting (design spike, see
+  `docs/superpowers/specs/2026-12-15-duet-reach-design.md` section 3).
+- **Session ends:** the server stays up and shows `on (idle)`; Duet can open a new session in the
+  repo without turning it on again.
+- **Start timeout:** if the server does not connect within 45 s, `on` stops it, removes it and
+  prints the last log lines.
+- **Off:** waits until the server is gone (up to 10 s), so `off` followed by `on` starts a fresh
+  server.
+- **Cap:** at most 5 servers run at once (configurable). At the cap, `on` fails and lists what is
+  running by repo id (or by internal launchd label, `dev.duetreach.<slug>.<hash>`, if its saved id
+  is missing). It never stops anything for you.
 - **Worktrees:** can be turned on and are marked in `list`. Each needs its own trust prompt.
-- Logs: `~/.local/state/duet-reach/logs/`, one file per repo, rotated on each `on`.
+- **Logs:** `~/.local/state/duet-reach/logs/`, one file per repo, rotated on each `on`.
+
+## Troubleshooting
+
+| Symptom                                      | What to do                                                                                                                       |
+| -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `on` refuses: repo not trusted               | Run `claude` once in that repo's folder and accept the trust prompt.                                                             |
+| `on` times out after 45 s                    | Read the log lines it prints. If the one-time consent was never accepted, run `claude remote-control` once by hand.              |
+| `on` refuses: cap reached                    | `duet-reach status` to see what is running, then `off` one you no longer need.                                                   |
+| A repo is missing from `list`                | Check that its root is in your config (`doctor`) and that it is within `--depth` levels of the root.                             |
+| `status` stays `starting` or `crash-looping` | Look at the repo's log in `~/.local/state/duet-reach/logs/`. Fix the cause, then `off` and `on` again.                           |
+| Repo tools (MCP servers) don't load in Duet  | They start the same way as in a terminal in that folder. Check they work there first; a tool that needs Docker needs it running. |
+| Anything else                                | `duet-reach doctor --json`, then open an [issue](https://github.com/HQCuong/duet-reach/issues/new) with its output.              |
 
 ## Limits
 
-- macOS only. You must be logged in at the Mac (launchd `gui` domain); behaviour with a locked screen is untested.
-- A network loss of about 10 minutes is untested. Claude's docs say the server gives up and exits after that.
+- macOS only. You must be logged in at the Mac (launchd `gui` domain); behaviour with a locked
+  screen is untested.
+- A network loss of about 10 minutes is untested. Claude's docs say the server gives up and exits
+  after that.
 
 ## Prior art
 
-[devsecopsinc/claude-remote-control](https://github.com/devsecopsinc/claude-remote-control) is a bash, tmux-based tool with a broader scope. `duet-reach` is narrower: launchd services, one repo per server, and a JSON interface for agents.
+[devsecopsinc/claude-remote-control](https://github.com/devsecopsinc/claude-remote-control) is a
+bash, tmux-based tool with a broader scope. `duet-reach` is narrower: launchd services, one repo
+per server, and a JSON interface for agents.
+
+## Contributing
+
+Bug reports and pull requests are welcome. See [CONTRIBUTING.md](./CONTRIBUTING.md) and the
+[Code of Conduct](./CODE_OF_CONDUCT.md).
 
 ## License
 
-MIT
+[MIT](./LICENSE)
