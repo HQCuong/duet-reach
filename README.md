@@ -4,29 +4,91 @@
 ![Platform: macOS](https://img.shields.io/badge/platform-macOS-lightgrey.svg)
 ![Node >= 18.3](https://img.shields.io/badge/node-%3E%3D18.3-brightgreen.svg)
 
-Turn `claude remote-control` servers on and off per repo on macOS, so Claude Duet can open a
-session in any repo without anyone typing in a terminal.
+**Every repo. One message away.**
 
-- **One repo, one server, on demand.** Start a server where you need it and stop it when you're
-  done, instead of leaving one running for every repo.
-- **Survives on its own.** Each server is a launchd job: it outlives the session that started it
-  and comes back after a crash. After a reboot, everything is off.
-- **Built for an agent to drive.** Repo ids instead of paths, a `--json` mode on every command,
-  honest exit codes.
+duet-reach lets Claude Duet open a session in any repo on your Mac, the moment you ask for it.
+No terminal. No detour. No servers left running for repos you aren't using.
 
-## Quick start
+## You live in Duet. Your code doesn't.
+
+Duet is where your day happens: the plan, the tasks, the conversation. But Duet can only open a
+Claude Code session in a folder where a Remote Control server is already running. And every repo
+has its own world: its `CLAUDE.md`, its skills, its own tools and settings. They only load when the
+session starts _in that repo_.
+
+So you end up working around it:
+
+- You leave Duet, open Terminal, `cd` into the repo, start `claude remote-control`, then come back
+  and look for the session.
+- Or you open the session in a parent folder, and lose everything that made the repo's setup worth
+  having.
+- Or you keep a server running for every repo, just in case, and your Mac carries dozens of
+  background processes you'll never use.
+
+The flow you built in Duet breaks every time the work moves to a new repo.
+
+## So we built duet-reach.
+
+One small tool that turns a repo's Remote Control server on when you need it, and off when you
+don't. You ask in Duet. It does the rest.
+
+- **On in seconds.** In our tests a repo was ready for Duet about 5 seconds after asking.
+- **The real repo, every time.** The session starts in the repo's own folder, so its `CLAUDE.md`,
+  skills and project tools load exactly as they would in a terminal there.
+- **Nothing left behind.** Turn a repo off and its server is gone. Restart your Mac and everything
+  is off.
+- **It looks after itself.** If a server crashes, it comes back on its own, in the same session.
+- **Made to be asked.** Short repo names instead of paths, and a machine-readable answer for every
+  command, so the session in Duet always knows what happened.
+
+## A morning with duet-reach
+
+> _An illustrative example. The repo names are made up; the steps and timings come from our own
+> end-to-end test._
+
+It's 9:10. A bug report lands: checkout totals are off by a cent. You're in Duet, planning the day.
+The fix lives in `checkout-api`, a repo with its own `CLAUDE.md`, a set of team skills and a project
+tool that knows the database schema.
+
+**Before duet-reach**, you'd switch to Terminal, find the folder, start a Remote Control server,
+wait, switch back to Duet and hunt for the new session. Or you'd skip all that, open a session
+somewhere higher up, and explain the project to Claude from scratch.
+
+**With duet-reach**, you stay where you are:
+
+> **You:** Turn on checkout-api.
+>
+> **Duet:** `checkout-api` is on. Here's the session: _claude.ai/code/session_…_
+
+A few seconds later you're in a session inside `checkout-api`. Claude already has the project's
+instructions and tools. You find the rounding bug, fix it, run the tests, open the pull request.
+
+At 10:30 you close the session and ask for a new one in the same repo: the server is still there,
+idle, ready. At lunch:
+
+> **You:** Turn off checkout-api.
+>
+> **Duet:** `checkout-api` is off.
+
+Nothing keeps running. Tomorrow, a different repo, same one message.
+
+## Get started
 
 ```sh
 npm i -g duet-reach
 duet-reach init --root ~/projects --root ~/work
 duet-reach doctor
-duet-reach on my-repo      # prints the session URL once Duet can reach it
-duet-reach off my-repo
+duet-reach on my-repo
 ```
 
-Before the first `on`, do the [one-time setup](#one-time-setup) below.
+There are three one-time steps before the first `on`. They take a couple of minutes and are
+explained in [One-time setup](#one-time-setup).
 
-## How it works
+## Technical reference
+
+Everything below is for setting up, scripting and troubleshooting duet-reach.
+
+### How it works
 
 ```
 Claude Duet ──message──▶ entry-point session (always on, on your Mac)
@@ -45,7 +107,7 @@ Claude Duet ◀──opens a session in my-repo── server (in the repo's fold
 3. `on` watches the server's log and returns once the server has connected, with the session URL.
 4. `off` removes the job and waits until the server is gone.
 
-## Install
+### Install
 
 Requires macOS and Node 18.3 or newer.
 
@@ -57,7 +119,7 @@ Install globally rather than using `npx` for daily use. `npx` works for one-off 
 entry-point session's allow-list (see below) matches the `duet-reach` command name, and a global
 install keeps that name on the PATH.
 
-## One-time setup
+### One-time setup
 
 `duet-reach` runs servers in the background, with no terminal attached. Claude Code asks two
 yes/no questions the first time, and in the background nobody is there to answer them: the server
@@ -99,7 +161,7 @@ Relative roots are saved as absolute paths. Two roots may not share a folder nam
 `~/a/projects` and `~/b/projects`), because repo ids start with the root's folder name; `init`
 refuses such roots and `doctor` reports them in an existing config.
 
-## Commands
+### Commands
 
 ```sh
 duet-reach list            # repos under your roots and their state
@@ -114,7 +176,7 @@ An id is the repo path relative to its root, prefixed with the root folder name,
 `projects/team/my-repo`. Any unique suffix works (`my-repo`). An ambiguous suffix is an error that
 lists the matches.
 
-### JSON output
+#### JSON output
 
 Add `--json` to any command for machine-readable output. The JSON is the command's data only:
 
@@ -136,7 +198,7 @@ running, `on` returns ok without restarting it: `alreadyRunning` is `true`, `war
 and the status fields `since`, `runs` and `lastExit` are added. Read `state` in that case: the
 server may be crash-looping.
 
-### States
+#### States
 
 | State           | Meaning                                                                                                      |
 | --------------- | ------------------------------------------------------------------------------------------------------------ |
@@ -145,7 +207,7 @@ server may be crash-looping.
 | `crash-looping` | Loaded, but restarting repeatedly (3 or more `Serving` log lines in 5 minutes, none followed by `Connected`) |
 | `off`           | Not loaded                                                                                                   |
 
-## Usage with Claude Duet
+### Usage with Claude Duet
 
 1. Keep one always-on "entry-point session" on the Mac, in a dedicated folder (see
    [What has to keep running](#what-has-to-keep-running)).
@@ -158,7 +220,7 @@ server may be crash-looping.
 4. Open the new session in that repo from Duet. You can close it and open new ones while the
    server is on. When finished, ask the entry-point session to turn it off.
 
-### What has to keep running
+#### What has to keep running
 
 | Part                    | Keep it running?                | Notes                                                                                                                                                                                    |
 | ----------------------- | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -176,7 +238,7 @@ claude remote-control --name duet-entry
 
 Leave that window open. The folder needs the one-time trust prompt like any repo.
 
-### Locking down the entry-point session
+#### Locking down the entry-point session
 
 Start the entry-point session in a dedicated folder whose `.claude/settings.json` allows only these
 commands:
@@ -215,7 +277,7 @@ account offers Remote Control's trusted-devices setting, turn it on (see the
 [Remote Control docs](https://code.claude.com/docs/en/remote-control)). `duet-reach`'s own guards
 (below) only constrain the CLI.
 
-## Security model
+### Security model
 
 - Input is a repo id only: never a path, never extra flags. For `on` and `status`, the id must
   match a scanned repo. `off <id>` also matches managed servers by their saved id, so it can stop a
@@ -230,7 +292,7 @@ account offers Remote Control's trusted-devices setting, turn it on (see the
 
 To report a vulnerability, see [SECURITY.md](./SECURITY.md).
 
-## Behaviour
+### Behaviour
 
 - **Reboot or login:** everything is off. Nothing starts by itself.
 - **Crash:** launchd restarts the server and it reattaches the same session. A server that had been
@@ -249,7 +311,7 @@ To report a vulnerability, see [SECURITY.md](./SECURITY.md).
 - **Worktrees:** can be turned on and are marked in `list`. Each needs its own trust prompt.
 - **Logs:** `~/.local/state/duet-reach/logs/`, one file per repo, rotated on each `on`.
 
-## Troubleshooting
+### Troubleshooting
 
 | Symptom                                      | What to do                                                                                                                       |
 | -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
@@ -261,14 +323,14 @@ To report a vulnerability, see [SECURITY.md](./SECURITY.md).
 | Repo tools (MCP servers) don't load in Duet  | They start the same way as in a terminal in that folder. Check they work there first; a tool that needs Docker needs it running. |
 | Anything else                                | `duet-reach doctor --json`, then open an [issue](https://github.com/HQCuong/duet-reach/issues/new) with its output.              |
 
-## Limits
+### Limits
 
 - macOS only. You must be logged in at the Mac (launchd `gui` domain); behaviour with a locked
   screen is untested.
 - A network loss of about 10 minutes is untested. Claude's docs say the server gives up and exits
   after that.
 
-## Prior art
+### Prior art
 
 [devsecopsinc/claude-remote-control](https://github.com/devsecopsinc/claude-remote-control) is a
 bash, tmux-based tool with a broader scope. `duet-reach` is narrower: launchd services, one repo
