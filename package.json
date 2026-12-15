@@ -39,7 +39,10 @@
     "macos",
     "cli"
   ],
-  "repository": "github:HQCuong/duet-reach",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/HQCuong/duet-reach.git"
+  },
   "os": [
     "darwin"
   ]
