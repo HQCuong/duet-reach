@@ -12,8 +12,35 @@ Everyone taking part is expected to follow the [Code of Conduct](./CODE_OF_CONDU
   (`~/.local/state/duet-reach/logs/`). Remove session URLs and paths you'd rather not share.
 - **New command, new option or a change to a default?** Open an issue first so we can agree on the
   shape before you write the code.
-- **Using an AI assistant is fine.** You still need to understand every line of your change and be
-  able to explain it in review.
+- **AI tools are welcome for writing code**, but a person must test the change and check its
+  output. See [AI tools and testing by hand](#ai-tools-and-testing-by-hand).
+
+## AI tools and testing by hand
+
+`duet-reach` starts and stops background processes on people's Macs. Unit tests run against a fake
+launchd, so they cannot show that a change works for real. Only a person running it on a real Mac
+can. That is the one part of a contribution that cannot be handed to an AI.
+
+You can use AI tools to write code, tests and docs, and you do not need to say so. The rules are
+the same for everyone:
+
+- **You use `duet-reach` yourself.** You have run `init`, `on`, `status` and `off` on your own
+  repos before changing how they work.
+- **You test your change by hand, on a real Mac, in your own terminal.** Run the commands your
+  change affects yourself and read what they print. Try the cases around it too: a repo that is
+  already on, one that is off, an untrusted repo, an id that matches two repos, `off` right after
+  `on`.
+- **If your change touches how servers start, stop or report state, check it from Claude Duet or
+  claude.ai/code as well:** open a session in the repo you turned on and send a message.
+- **A script or an agent is not a test by hand.** Output from an AI agent, a Claude session running
+  the commands for you, or a script that drives the CLI does not count, even if it looks right.
+- **You paste what you saw into the pull request**: the commands you ran and their output, copied
+  from your terminal. Replace session URLs, environment ids and your home folder path with
+  placeholders before posting.
+- **You understand your code.** If you cannot explain a line, do not send it.
+- **You answer review comments yourself.** Do not let an AI agent reply for you.
+
+A pull request that does not follow these rules is closed without review.
 
 ## Setup
 
@@ -67,8 +94,9 @@ npm test
 npm run lint
 ```
 
-If you changed how servers start, stop or report state, also try it by hand on one repo
-(`duet-reach on`, `status`, `off`) and say in the pull request what you saw.
+Then test it by hand and paste what you saw into the pull request, as described in
+[AI tools and testing by hand](#ai-tools-and-testing-by-hand). Docs-only changes are the
+exception.
 
 Then:
 
