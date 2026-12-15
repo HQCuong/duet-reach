@@ -5,7 +5,7 @@ updates:
     schedule:
       interval: weekly
     ignore:
-      # Stays on the Node major in .nvmrc, so types can't offer APIs the runtime lacks.
+      # Major bumps change the Node APIs the types allow; review those by hand.
       - dependency-name: '@types/node'
         update-types: [version-update:semver-major]
     groups:

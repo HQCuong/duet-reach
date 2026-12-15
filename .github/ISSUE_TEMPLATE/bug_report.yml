@@ -23,6 +23,7 @@ body:
     id: doctor
     attributes:
       label: Output of `duet-reach doctor --json`
+      description: Replace your home folder path and repo names you'd rather not share with placeholders.
       render: json
     validations:
       required: true

@@ -28,6 +28,7 @@ jobs:
   build:
     name: Build ${{ github.ref_name }}
     runs-on: macos-latest
+    timeout-minutes: 20
     outputs:
       version: ${{ steps.meta.outputs.version }}
       prerelease: ${{ steps.meta.outputs.prerelease }}
@@ -73,7 +74,14 @@ jobs:
             *) echo "prerelease=false" >> "$GITHUB_OUTPUT" ;;
           esac
 
-      # The `## [x.y.z]` section of CHANGELOG.md becomes the GitHub Release notes. A release
+      # Same checks as `prepublishOnly`, which does not run when publishing a tarball.
+      - name: Lint, test and build
+        run: |
+          npm run lint
+          npm test
+          npm run build
+
+      # Written after lint so prettier never sees notes.md. The `## [x.y.z]` section of CHANGELOG.md becomes the GitHub Release notes. A release
       # with no notes fails here, so nothing ships undocumented.
       - name: Extract release notes from CHANGELOG.md
         env:
@@ -88,13 +96,6 @@ jobs:
             echo "::error::CHANGELOG.md has no notes under ## [$VERSION]"
             exit 1
           fi
-
-      # Same checks as `prepublishOnly`, which does not run when publishing a tarball.
-      - name: Lint, test and build
-        run: |
-          npm run lint
-          npm test
-          npm run build
 
       - name: Pack
         run: |
@@ -114,6 +115,7 @@ jobs:
     name: Publish ${{ github.ref_name }}
     needs: build
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: write # create the GitHub Release
       id-token: write # npm Trusted Publishing (OIDC) + provenance

@@ -9,11 +9,16 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   ci:
     name: Lint, type-check, test, build
     # duet-reach only runs on macOS, and some tests use macOS tools (plutil).
     runs-on: macos-latest
+    timeout-minutes: 20
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -40,8 +45,8 @@ jobs:
       # What `npm publish` would ship: the CLI entry must be in the tarball.
       - name: Check the packed package
         run: |
-          npm pack --dry-run --json > pack.json
-          node -e "const [p]=require('./pack.json'); const f=p.files.map(x=>x.path); for (const need of ['dist/cli.js','README.md','LICENSE']) if (!f.includes(need)) { console.error('missing from package: '+need); process.exit(1) }"
+          npm pack --dry-run --json > "$RUNNER_TEMP/pack.json"
+          node -e "const [p]=require(process.env.RUNNER_TEMP+'/pack.json'); const f=p.files.map(x=>x.path); for (const need of ['dist/cli.js','README.md','LICENSE']) if (!f.includes(need)) { console.error('missing from package: '+need); process.exit(1) } if (f.some(x=>x.includes('fake'))) { console.error('test double shipped'); process.exit(1) }"
 
       - name: Upload build
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -54,6 +59,7 @@ jobs:
     name: Runs on Node ${{ matrix.node }}
     needs: ci
     runs-on: macos-latest
+    timeout-minutes: 10
     strategy:
       matrix:
         # package.json promises Node >= 18.3 (util.parseArgs); the dev tools need a newer
@@ -84,5 +90,5 @@ jobs:
           export PATH="$RUNNER_TEMP/bin:$PATH"
           node dist/cli.js --help
           node dist/cli.js init --root "$RUNNER_TEMP/roots" --json
-          node dist/cli.js list --json | tee list.json
-          node -e "const r=require('./list.json').repos; if (r.length!==1 || r[0].id!=='roots/team/app') process.exit(1)"
+          node dist/cli.js list --json | tee "$RUNNER_TEMP/list.json"
+          node -e "const r=require(process.env.RUNNER_TEMP+'/list.json').repos; if (r.length!==1 || r[0].id!=='roots/team/app') process.exit(1)"

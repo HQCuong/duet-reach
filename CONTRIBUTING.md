@@ -44,7 +44,8 @@ A pull request that does not follow these rules is closed without review.
 
 ## Setup
 
-You need macOS and Node 18.3 or newer.
+You need macOS. Users need Node 18.3 or newer; the dev tools (vitest, TypeScript) need Node
+22.12 or newer, and [`.nvmrc`](./.nvmrc) pins the version CI uses (`nvm use`).
 
 ```sh
 npm install
@@ -117,13 +118,13 @@ pushed. npm access uses Trusted Publishing, so no token is stored.
    and get it onto `main`.
 3. Tag that commit on `main` and push the tag: `git tag vx.y.z && git push origin vx.y.z`.
 
-The workflow refuses a tag that is not on `main` or does not match `package.json`, runs the same
-checks as CI, publishes to npm and creates the GitHub Release. A version with a hyphen
+The workflow refuses a tag that is not on `main` or does not match `package.json`, runs lint, the
+tests and the build again, publishes to npm and creates the GitHub Release. A version with a hyphen
 (`0.2.0-beta.1`) is published under the `next` tag and marked as a pre-release.
 
 Every pull request and push to `main` runs [`ci.yml`](.github/workflows/ci.yml) on macOS: lint,
-type-check, tests, build, a check of what the package ships, and a run of the built CLI on Node
-18.3, 20 and 22.
+type-check, tests, build, a check of what the package ships, and a smoke run of the built CLI
+(`--help`, `init`, `list`) on Node 18.3, 20 and 22.
 
 ## Security
 
