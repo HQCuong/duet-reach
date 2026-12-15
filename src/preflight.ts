@@ -1,0 +1,77 @@
+import { access, readFile } from 'node:fs/promises';
+import { constants } from 'node:fs';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+import type { Backend } from './backend/types.js';
+
+export interface Check {
+  name: 'claude' | 'trust' | 'cap' | 'platform' | 'roots';
+  ok: boolean;
+  warn?: boolean;
+  message: string;
+}
+
+export async function checkClaude(path: string): Promise<Check> {
+  try {
+    await access(path, constants.X_OK);
+    return { name: 'claude', ok: true, message: `claude found at ${path}` };
+  } catch {
+    return { name: 'claude', ok: false, message: `claude is not executable at ${path}` };
+  }
+}
+
+type TrustLookup = 'trusted' | 'untrusted' | 'unknown';
+
+async function lookupTrust(repoPath: string, claudeJsonPath: string): Promise<TrustLookup> {
+  try {
+    const data: unknown = JSON.parse(await readFile(claudeJsonPath, 'utf8'));
+    const projects = (data as { projects?: unknown } | null)?.projects;
+    if (typeof projects !== 'object' || projects === null) return 'unknown';
+    const entry = (projects as Record<string, { hasTrustDialogAccepted?: unknown } | null>)[
+      repoPath
+    ];
+    return entry?.hasTrustDialogAccepted === true ? 'trusted' : 'untrusted';
+  } catch {
+    return 'unknown';
+  }
+}
+
+export async function checkTrust(
+  repoPath: string,
+  claudeJsonPath: string = join(homedir(), '.claude.json'),
+): Promise<Check> {
+  const result = await lookupTrust(repoPath, claudeJsonPath);
+  if (result === 'trusted') return { name: 'trust', ok: true, message: 'Trust prompt accepted.' };
+  if (result === 'untrusted') {
+    return {
+      name: 'trust',
+      ok: false,
+      message: `Run \`claude\` once in ${repoPath} and accept the trust prompt.`,
+    };
+  }
+  return {
+    name: 'trust',
+    ok: true,
+    warn: true,
+    message: 'Could not verify the trust prompt (unreadable or unexpected ~/.claude.json).',
+  };
+}
+
+export async function checkCap(backend: Backend, cap: number): Promise<Check> {
+  const labels = await backend.listManaged();
+  const statuses = await Promise.all(labels.map((label) => backend.status(label)));
+  const loaded = labels.filter((_, i) => statuses[i]?.loaded);
+  if (loaded.length >= cap) {
+    return {
+      name: 'cap',
+      ok: false,
+      message: `Cap of ${cap} servers reached: ${loaded.join(', ')}.`,
+    };
+  }
+  return { name: 'cap', ok: true, message: `${loaded.length} of ${cap} servers loaded.` };
+}
+
+export function checkPlatform(platform: string = process.platform): Check {
+  if (platform === 'darwin') return { name: 'platform', ok: true, message: 'macOS detected.' };
+  return { name: 'platform', ok: false, message: `${platform} is not supported; macOS only.` };
+}
