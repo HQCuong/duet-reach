@@ -7,6 +7,11 @@ releases may include breaking changes, which are always called out below.
 
 ## [Unreleased]
 
+### Fixed
+
+- The CLI failed to start on Node 18.3 (`node:fs/promises` has no `constants` export before
+  Node 18.4). Found by the new CI run on Node 18.3.
+
 ## [0.1.0] - 2026-12-15
 
 ### Added

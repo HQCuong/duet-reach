@@ -61,6 +61,7 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 10
     strategy:
+      fail-fast: false
       matrix:
         # package.json promises Node >= 18.3 (util.parseArgs); the dev tools need a newer
         # Node, so this job only runs the built CLI, not the test suite.
