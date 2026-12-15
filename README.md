@@ -1,5 +1,8 @@
 # duet-reach
 
+[![npm version](https://img.shields.io/npm/v/duet-reach.svg)](https://www.npmjs.com/package/duet-reach)
+[![npm downloads](https://img.shields.io/npm/dm/duet-reach.svg)](https://www.npmjs.com/package/duet-reach)
+[![CI](https://github.com/HQCuong/duet-reach/actions/workflows/ci.yml/badge.svg)](https://github.com/HQCuong/duet-reach/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
 ![Platform: macOS](https://img.shields.io/badge/platform-macOS-lightgrey.svg)
 ![Node >= 18.3](https://img.shields.io/badge/node-%3E%3D18.3-brightgreen.svg)
