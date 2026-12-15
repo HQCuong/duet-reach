@@ -9,6 +9,7 @@ import type { CliArgs } from './cli-args.js';
 import { failed, messageOf } from './commands/context.js';
 import type { Ctx, Result } from './commands/context.js';
 import { runDoctor } from './commands/doctor.js';
+import { runInit } from './commands/init.js';
 import { runList } from './commands/list.js';
 import { runOff } from './commands/off.js';
 import { runOn } from './commands/on.js';
@@ -27,6 +28,7 @@ Commands:
   off <id> | --all  Stop one server, or every managed server
   status [id]       Show managed servers, or one repo
   doctor            Check config, roots, claude and trust
+  init              Create the config (--root <dir> ..., --depth <n>, --yes)
 
 Options:
   --json            Print JSON instead of text
@@ -34,12 +36,23 @@ Options:
 
 type Command = (ctx: Ctx) => Promise<Result>;
 
-interface CommandDef {
+interface CommandBase {
   flags: string[];
   minArgs: number;
   maxArgs: number;
+}
+
+interface CtxCommandDef extends CommandBase {
   build: (args: CliArgs) => Command;
 }
+
+// Runs before any config exists, so it must not build a Ctx.
+interface StandaloneCommandDef extends CommandBase {
+  standalone: (args: CliArgs) => Promise<Result>;
+}
+
+type CommandDef = CtxCommandDef | StandaloneCommandDef;
+type Execution = (buildCtx: () => Promise<Ctx>) => Promise<Result>;
 
 const COMMANDS: Record<string, CommandDef> = {
   list: { flags: [], minArgs: 0, maxArgs: 0, build: () => (ctx) => runList(ctx, {}) },
@@ -71,9 +84,16 @@ const COMMANDS: Record<string, CommandDef> = {
         runStatus(ctx, { id }),
   },
   doctor: { flags: [], minArgs: 0, maxArgs: 0, build: () => (ctx) => runDoctor(ctx, {}) },
+  init: {
+    flags: ['root', 'depth', 'yes'],
+    minArgs: 0,
+    maxArgs: 0,
+    standalone: ({ roots, depth, yes }) =>
+      runInit({ roots, depth, yes, env: process.env, isTTY: process.stdin.isTTY === true }),
+  },
 };
 
-function commandFor(args: CliArgs): Command {
+function commandFor(args: CliArgs): Execution {
   const def = args.command === undefined ? undefined : COMMANDS[args.command];
   if (!def) {
     throw new UsageError(args.command ? `Unknown command: ${args.command}\n\n${USAGE}` : USAGE);
@@ -85,7 +105,9 @@ function commandFor(args: CliArgs): Command {
   if (count > def.maxArgs) {
     throw new UsageError(`Unexpected argument: ${args.positionals[def.maxArgs]}`);
   }
-  return def.build(args);
+  if ('standalone' in def) return () => def.standalone(args);
+  const command = def.build(args);
+  return async (buildCtx) => command(await buildCtx());
 }
 
 function currentUid(): number {
@@ -113,8 +135,7 @@ function failureOf(error: unknown): Result {
 async function execute(argv: string[], buildCtx: () => Promise<Ctx>): Promise<Result> {
   const args = parseCli(argv);
   if (args.help) return { ok: true, data: { usage: USAGE }, text: USAGE };
-  const command = commandFor(args);
-  return command(await buildCtx());
+  return commandFor(args)(buildCtx);
 }
 
 export async function main(

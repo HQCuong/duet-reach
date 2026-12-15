@@ -49,3 +49,21 @@ export class NoUserIdError extends DuetReachError {
     super('Cannot determine the current user id on this platform; duet-reach supports macOS only.');
   }
 }
+
+export class ClaudeNotFoundError extends DuetReachError {
+  constructor() {
+    super('Could not find "claude" on your PATH. Install Claude Code, then run init again.');
+  }
+}
+
+export class NoRootsError extends DuetReachError {
+  constructor() {
+    super('No roots given. Pass --root <dir> (repeatable) to say where your repos live.');
+  }
+}
+
+export class ConfigExistsError extends DuetReachError {
+  constructor(path: string) {
+    super(`Config already exists at ${path}. Pass --yes to overwrite it.`);
+  }
+}
