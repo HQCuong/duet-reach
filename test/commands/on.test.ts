@@ -25,11 +25,13 @@ describe('on', () => {
     expect(r.data).toEqual({
       id: 'root/team/app',
       label: f.appLabel,
+      state: 'on',
       pid: 1,
       environmentId: 'env_01ABC',
       sessionUrl: SESSION_URL,
       logPath: logPath(f.stateDir, f.appLabel),
       warnings: [],
+      alreadyRunning: false,
     });
     expect(r.text).toContain(SESSION_URL);
     expect(await readSidecar(f.stateDir, f.appLabel)).toEqual({
@@ -122,7 +124,17 @@ describe('on', () => {
     await runOn(f.ctx(), { id: 'app' });
     const r = await runOn(f.ctx({ cap: 1 }), { id: 'root/team/app' });
     expect(r.ok).toBe(true);
-    expect(r.data).toMatchObject({ id: 'root/team/app', state: 'on' });
+    expect(r.data).toMatchObject({
+      id: 'root/team/app',
+      label: f.appLabel,
+      state: 'on',
+      pid: 1,
+      environmentId: 'env_01ABC',
+      sessionUrl: SESSION_URL,
+      logPath: logPath(f.stateDir, f.appLabel),
+      warnings: [],
+      alreadyRunning: true,
+    });
     expect(starts()).toHaveLength(1);
   });
 

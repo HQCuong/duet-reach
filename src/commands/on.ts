@@ -29,7 +29,8 @@ const TAIL_LINES = 20;
 
 async function alreadyLoaded(ctx: Ctx, label: string, id: string): Promise<Result> {
   const row = await statusRow(ctx, label, id);
-  return { ok: true, data: row, text: `Already loaded: ${formatStatusRow(row)}` };
+  const data = { ...row, label, warnings: [], alreadyRunning: true };
+  return { ok: true, data, text: `Already loaded: ${formatStatusRow(row)}` };
 }
 
 function withCleanupError(result: Result, cleanupError: string | undefined): Result {
@@ -53,11 +54,13 @@ function connected({ id, spec, warnings }: Launch, info: LogInfo, pid?: number):
   const data = {
     id,
     label: spec.label,
+    state: 'on',
     pid,
     environmentId: info.environmentId,
     sessionUrl: info.sessionUrl,
     logPath: spec.logPath,
     warnings,
+    alreadyRunning: false,
   };
   const text = [`${id} is on: ${info.sessionUrl}`, ...warnings.map((w) => `Warning: ${w}`)];
   return { ok: true, data, text: text.join('\n') };

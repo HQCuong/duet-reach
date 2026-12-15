@@ -23,6 +23,11 @@ describe('cli', () => {
     expect(json()).toMatchObject({ repos: expect.any(Array) });
   });
 
+  test('status --json wraps rows in servers', async () => {
+    expect(await run('status', '--json')).toBe(0);
+    expect(json()).toEqual({ servers: [] });
+  });
+
   test('--json prints parseable JSON and exit code 1 on failure', async () => {
     expect(await run('on', 'nope', '--json')).toBe(1);
     expect(json()).toEqual({ error: expect.stringContaining('nope') });

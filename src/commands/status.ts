@@ -26,5 +26,5 @@ async function repoRow(ctx: Ctx, query: string): Promise<StatusRow> {
 export async function runStatus(ctx: Ctx, args: StatusArgs): Promise<Result> {
   const rows = args.id ? [await repoRow(ctx, args.id)] : await managedRows(ctx);
   const text = rows.length > 0 ? rows.map(formatStatusRow).join('\n') : 'No servers are managed.';
-  return { ok: true, data: rows, text };
+  return { ok: true, data: { servers: rows }, text };
 }

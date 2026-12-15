@@ -46,11 +46,13 @@ Add `--json` to any command for machine-readable output. The JSON is the command
 
 - Every failure has an `error` string. Refusals (failed preflight checks) also carry `checks`.
 - `list` returns `{ repos, missingRoots, warnings }`.
-- `on` success returns `id`, `label`, `pid`, `environmentId`, `sessionUrl`, `logPath` and `warnings` (always present, may be empty).
+- `on` success returns `id`, `label`, `state`, `pid`, `environmentId`, `sessionUrl`, `logPath`, `warnings` (always present, may be empty) and `alreadyRunning`.
 - `off <id>` returns `{ id, wasRunning }`. `off --all` returns `{ stopped, failed }`.
-- `status` returns a list of rows with `id`, `state`, `pid`, `sessionUrl` and more.
+- `status` returns `{ servers }`: a list of rows with `id`, `state`, `pid`, `since`, `runs`, `lastExit`, `logPath`, `environmentId` and `sessionUrl`. `status <id>` returns the same shape with one row.
 
-If `on` is called for a repo that is already running, it returns ok without restarting it, and the data is a status row (`id`, `state`, `pid`, `since`, `runs`, ...) instead of the fresh-start fields above. Read `data.state` in that case: the server may be crash-looping.
+Fields with no value (for example `pid` before launchd reports one) are left out of the JSON.
+
+After a fresh start, `on` returns `state: "on"` and `alreadyRunning: false`. If the repo is already running, `on` returns ok without restarting it: `alreadyRunning` is `true`, `warnings` is empty, and the status fields `since`, `runs` and `lastExit` are added. Read `state` in that case: the server may be crash-looping.
 
 ## Usage with Claude Duet
 

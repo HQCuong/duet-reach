@@ -32,29 +32,33 @@ describe('status', () => {
     );
     const r = await runStatus(f.ctx(), {});
     expect(r.ok).toBe(true);
-    expect(r.data).toEqual([
-      {
-        id: 'root/team/app',
-        state: 'crash-looping',
-        pid: 1,
-        since: new Date(NOW.getTime() - minute).toISOString(),
-        runs: 1,
-        lastExit: undefined,
-        logPath: log,
-        environmentId: 'env_01ABC',
-        sessionUrl: undefined,
-      },
-    ]);
+    expect(r.data).toEqual({
+      servers: [
+        {
+          id: 'root/team/app',
+          state: 'crash-looping',
+          pid: 1,
+          since: new Date(NOW.getTime() - minute).toISOString(),
+          runs: 1,
+          lastExit: undefined,
+          logPath: log,
+          environmentId: 'env_01ABC',
+          sessionUrl: undefined,
+        },
+      ],
+    });
   });
 
   test('one repo by id, off when not loaded', async () => {
     const r = await runStatus(f.ctx(), { id: 'app' });
-    expect(r.data).toMatchObject([{ id: 'root/team/app', state: 'off' }]);
+    expect(r.data).toEqual({
+      servers: [expect.objectContaining({ id: 'root/team/app', state: 'off' })],
+    });
   });
 
   test('nothing managed', async () => {
     const r = await runStatus(f.ctx(), {});
-    expect(r.data).toEqual([]);
+    expect(r.data).toEqual({ servers: [] });
     expect(r.text).toContain('No servers');
   });
 });
