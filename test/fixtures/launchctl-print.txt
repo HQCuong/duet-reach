@@ -1,0 +1,55 @@
+gui/501/dev.duetreach.x.1 = {
+	active count = 1
+	path = /Users/x/.local/state/duet-reach/plists/dev.duetreach.x.1.plist
+	type = LaunchAgent
+	state = running
+
+	program = /Users/x/.local/bin/claude
+	arguments = {
+		/Users/x/.local/bin/claude
+		remote-control
+		--name
+		x
+	}
+
+	working directory = /Users/x/x
+
+	stdout path = /Users/x/.local/state/duet-reach/logs/x.log
+	stderr path = /Users/x/.local/state/duet-reach/logs/x.log
+	default environment = {
+		PATH => /usr/bin:/bin:/usr/sbin:/sbin
+	}
+
+	environment = {
+		HOME => /Users/x
+		XPC_SERVICE_NAME => dev.duetreach.x.1
+	}
+
+	domain = gui/501 [100021]
+	asid = 100021
+	minimum runtime = 30
+	exit timeout = 5
+	runs = 2
+	pid = 30510
+	immediate reason = speculative
+	forks = 3
+	execs = 1
+	initialized = 1
+	trampolined = 1
+	started suspended = 0
+	proxy started suspended = 0
+	last exit code = (never exited)
+
+	resource coalition = {
+		ID = 147590
+		type = resource
+		state = active
+		active count = 1
+		name = dev.duetreach.x.1
+	}
+
+	spawn type = daemon (3)
+	job state = running
+
+	properties = keepalive | runatload
+}

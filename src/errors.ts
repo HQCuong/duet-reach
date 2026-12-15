@@ -31,3 +31,13 @@ export class OutsideRootsError extends DuetReachError {
     super(`${path} is outside the configured roots.`);
   }
 }
+
+export class LaunchctlError extends DuetReachError {
+  constructor(
+    action: string,
+    readonly code: number,
+    readonly stderr: string,
+  ) {
+    super(`launchctl ${action} failed (exit ${code}): ${stderr.trim()}`);
+  }
+}

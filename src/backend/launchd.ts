@@ -1,0 +1,63 @@
+import { mkdir, readdir, rm, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { LaunchctlError } from '../errors.js';
+import type { Runner } from '../runner.js';
+import { LABEL_PREFIX } from './label.js';
+import { parseLaunchctlPrint } from './launchctl-print.js';
+import { renderPlist } from './plist.js';
+import type { Backend, ServiceSpec, ServiceStatus } from './types.js';
+
+// Observed on macOS: bootout of an unknown label exits 3 ("No such process");
+// 113 ("Could not find service") is what print returns for the same case.
+const BOOTOUT_NOT_FOUND = new Set([3, 113]);
+const PLIST_EXT = '.plist';
+
+export class LaunchdBackend implements Backend {
+  constructor(
+    private readonly runner: Runner,
+    private readonly plistDir: string,
+    private readonly uid: number,
+  ) {}
+
+  private plistPath(label: string): string {
+    return join(this.plistDir, `${label}${PLIST_EXT}`);
+  }
+
+  private launchctl(args: string[]) {
+    return this.runner.run('launchctl', args);
+  }
+
+  async start(spec: ServiceSpec): Promise<void> {
+    const file = this.plistPath(spec.label);
+    await mkdir(this.plistDir, { recursive: true });
+    await writeFile(file, renderPlist(spec));
+    const result = await this.launchctl(['bootstrap', `gui/${this.uid}`, file]);
+    if (result.code !== 0) throw new LaunchctlError('bootstrap', result.code, result.stderr);
+  }
+
+  async stop(label: string): Promise<void> {
+    const result = await this.launchctl(['bootout', `gui/${this.uid}/${label}`]);
+    if (result.code !== 0 && !BOOTOUT_NOT_FOUND.has(result.code)) {
+      throw new LaunchctlError('bootout', result.code, result.stderr);
+    }
+    await rm(this.plistPath(label), { force: true });
+  }
+
+  async status(label: string): Promise<ServiceStatus> {
+    const result = await this.launchctl(['print', `gui/${this.uid}/${label}`]);
+    return result.code === 0 ? parseLaunchctlPrint(result.stdout) : { loaded: false };
+  }
+
+  async listManaged(): Promise<string[]> {
+    let names: string[];
+    try {
+      names = await readdir(this.plistDir);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
+      throw error;
+    }
+    return names
+      .filter((name) => name.startsWith(LABEL_PREFIX) && name.endsWith(PLIST_EXT))
+      .map((name) => name.slice(0, -PLIST_EXT.length));
+  }
+}
