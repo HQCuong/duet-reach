@@ -97,7 +97,8 @@ lists the matches.
 Add `--json` to any command for machine-readable output. The JSON is the command's data only:
 
 - Every failure has an `error` string. Refusals (failed preflight checks) also carry `checks`.
-- `list` returns `{ repos, missingRoots, warnings }`.
+- `list` returns `{ repos, missingRoots, warnings }`. Each repo row carries `trusted`: `true`,
+  `false`, or `null` when `~/.claude.json` could not be read.
 - `on` success returns `id`, `label`, `state`, `pid`, `environmentId`, `sessionUrl`, `logPath`,
   `warnings` (always present, may be empty) and `alreadyRunning`.
 - `off <id>` returns `{ id, wasRunning }`. `off --all` returns `{ stopped, failed }`.

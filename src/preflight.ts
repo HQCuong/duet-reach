@@ -19,19 +19,24 @@ export async function checkClaude(path: string): Promise<Check> {
   return { name: 'claude', ok: false, message: `claude is not executable at ${path}` };
 }
 
-type TrustLookup = 'trusted' | 'untrusted' | 'unknown';
+export type TrustLookup = 'trusted' | 'untrusted' | 'unknown';
 
-async function lookupTrust(repoPath: string, claudeJsonPath: string): Promise<TrustLookup> {
+export const TRUST_UNKNOWN_MESSAGE =
+  'Could not verify the trust prompt (unreadable or unexpected ~/.claude.json).';
+
+// Reads ~/.claude.json once; the returned lookup exposes only a verdict per repo path.
+export async function readTrust(
+  claudeJsonPath: string,
+): Promise<(repoPath: string) => TrustLookup> {
   try {
     const data: unknown = JSON.parse(await readFile(claudeJsonPath, 'utf8'));
     const projects = (data as { projects?: unknown } | null)?.projects;
-    if (typeof projects !== 'object' || projects === null) return 'unknown';
-    const entry = (projects as Record<string, { hasTrustDialogAccepted?: unknown } | null>)[
-      repoPath
-    ];
-    return entry?.hasTrustDialogAccepted === true ? 'trusted' : 'untrusted';
+    if (typeof projects !== 'object' || projects === null) return () => 'unknown';
+    const entries = projects as Record<string, { hasTrustDialogAccepted?: unknown } | null>;
+    return (repoPath) =>
+      entries[repoPath]?.hasTrustDialogAccepted === true ? 'trusted' : 'untrusted';
   } catch {
-    return 'unknown';
+    return () => 'unknown';
   }
 }
 
@@ -39,7 +44,7 @@ export async function checkTrust(
   repoPath: string,
   claudeJsonPath: string = join(homedir(), '.claude.json'),
 ): Promise<Check> {
-  const result = await lookupTrust(repoPath, claudeJsonPath);
+  const result = (await readTrust(claudeJsonPath))(repoPath);
   if (result === 'trusted') return { name: 'trust', ok: true, message: 'Trust prompt accepted.' };
   if (result === 'untrusted') {
     return {
@@ -52,7 +57,7 @@ export async function checkTrust(
     name: 'trust',
     ok: true,
     warn: true,
-    message: 'Could not verify the trust prompt (unreadable or unexpected ~/.claude.json).',
+    message: TRUST_UNKNOWN_MESSAGE,
   };
 }
 

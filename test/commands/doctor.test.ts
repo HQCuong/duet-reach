@@ -1,4 +1,4 @@
-import { writeFile } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { main } from '../../src/cli.js';
@@ -19,8 +19,39 @@ describe('doctor', () => {
     const r = await runDoctor(f.ctx(), {});
     expect(r.ok).toBe(true);
     const names = (r.data as { checks: { name: string }[] }).checks.map((c) => c.name);
-    expect(names).toEqual(['config', 'roots', 'claude', 'platform']);
+    expect(names).toEqual(['config', 'roots', 'claude', 'platform', 'trust']);
     expect(f.fake.calls.filter((c) => c.startsWith('start:'))).toHaveLength(0);
+  });
+
+  test('summarises repos that still need the trust prompt as a warning', async () => {
+    const r = await runDoctor(f.ctx(), {});
+    expect(r.ok).toBe(true);
+    const checks = (r.data as { checks: { name: string; warn?: boolean; message: string }[] })
+      .checks;
+    expect(checks.at(-1)).toMatchObject({
+      name: 'trust',
+      warn: true,
+      message: expect.stringContaining('1 of 3 repos still need the trust prompt: root/y/web'),
+    });
+  });
+
+  test('lists at most 10 ids and counts the rest', async () => {
+    await writeFile(f.claudeJsonPath, JSON.stringify({ projects: {} }));
+    for (let i = 0; i < 12; i++) await mkdir(join(f.root, `z/r${i}/.git`), { recursive: true });
+    const r = await runDoctor(f.ctx(), {});
+    expect(r.ok).toBe(true);
+    expect(r.text).toContain('15 of 15 repos');
+    expect(r.text).toContain('and 5 more');
+  });
+
+  test('all trusted is a plain ok; unreadable file warns', async () => {
+    await f.trust(f.appPath, f.webPath, join(f.root, 'y/web'));
+    let r = await runDoctor(f.ctx(), {});
+    expect(r.text).toContain('All 3 repos are trusted');
+    await writeFile(f.claudeJsonPath, 'garbage');
+    r = await runDoctor(f.ctx(), {});
+    expect(r.ok).toBe(true);
+    expect(r.text).toContain('Could not verify the trust prompt');
   });
 
   test('reports missing roots, missing claude and untrusted loaded repos', async () => {

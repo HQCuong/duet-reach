@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { FakeBackend } from '../src/backend/fake.js';
-import { checkCap, checkClaude, checkPlatform, checkTrust } from '../src/preflight.js';
+import { checkCap, checkClaude, checkPlatform, checkTrust, readTrust } from '../src/preflight.js';
 import type { ServiceSpec } from '../src/backend/types.js';
 import { writeSidecar } from '../src/sidecar.js';
 
@@ -132,5 +132,28 @@ describe('checkPlatform', () => {
 
   test('fails on linux', () => {
     expect(checkPlatform('linux').ok).toBe(false);
+  });
+});
+
+describe('readTrust', () => {
+  const file = () => join(tmp, 'claude.json');
+
+  test('looks up many repos from one read', async () => {
+    await writeFile(
+      file(),
+      JSON.stringify({ projects: { '/a': { hasTrustDialogAccepted: true }, '/b': {} } }),
+    );
+    const lookup = await readTrust(file());
+    expect(lookup('/a')).toBe('trusted');
+    expect(lookup('/b')).toBe('untrusted');
+    expect(lookup('/c')).toBe('untrusted');
+  });
+
+  test('unknown for a missing file, bad JSON or unexpected shape', async () => {
+    expect((await readTrust(file()))('/a')).toBe('unknown');
+    await writeFile(file(), 'nope');
+    expect((await readTrust(file()))('/a')).toBe('unknown');
+    await writeFile(file(), JSON.stringify({ projects: 3 }));
+    expect((await readTrust(file()))('/a')).toBe('unknown');
   });
 });

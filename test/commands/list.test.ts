@@ -1,3 +1,4 @@
+import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { existsSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
@@ -22,14 +23,31 @@ describe('list', () => {
     expect(r.ok).toBe(true);
     expect(r.data).toEqual({
       repos: [
-        { id: 'root/team/app', path: f.appPath, worktree: false, state: 'on' },
-        { id: 'root/x/web', path: f.webPath, worktree: false, state: 'off' },
-        { id: 'root/y/web', path: join(f.root, 'y/web'), worktree: false, state: 'off' },
+        { id: 'root/team/app', path: f.appPath, worktree: false, state: 'on', trusted: true },
+        { id: 'root/x/web', path: f.webPath, worktree: false, state: 'off', trusted: true },
+        {
+          id: 'root/y/web',
+          path: join(f.root, 'y/web'),
+          worktree: false,
+          state: 'off',
+          trusted: false,
+        },
       ],
       missingRoots: [],
       warnings: [],
     });
     expect(r.text).toContain('root/team/app');
+  });
+
+  test('text shows trusted, untrusted and unknown per row', async () => {
+    const r = await runList(f.ctx(), {});
+    const line = (id: string) => r.text.split('\n').find((l) => l.startsWith(id)) ?? '';
+    expect(line('root/team/app')).toMatch(/off\s+trusted\s+/);
+    expect(line('root/y/web')).toMatch(/off\s+untrusted\s+/);
+    await writeFile(f.claudeJsonPath, 'garbage');
+    const unknown = await runList(f.ctx(), {});
+    expect(unknown.text).toMatch(/root\/team\/app\s+off\s+\?\s+/);
+    expect((unknown.data as { repos: { trusted: unknown }[] }).repos[0]?.trusted).toBeNull();
   });
 
   test('deletes stale plist and shows off', async () => {
