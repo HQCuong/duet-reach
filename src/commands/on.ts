@@ -107,7 +107,7 @@ export async function runOn(ctx: Ctx, args: OnArgs): Promise<Result> {
   const checks = await Promise.all([
     checkClaude(ctx.cfg.claudePath),
     checkTrust(repo.path, ctx.claudeJsonPath),
-    checkCap(ctx.backend, ctx.cfg.cap),
+    checkCap(ctx, ctx.cfg.cap),
   ]);
   const failedChecks = checks.filter((check) => !check.ok);
   if (failedChecks.length > 0) return refused(failedChecks);

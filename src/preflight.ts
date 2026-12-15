@@ -2,7 +2,8 @@ import { access, readFile } from 'node:fs/promises';
 import { constants } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import type { Backend } from './backend/types.js';
+import { managedServices, serviceId } from './managed-services.js';
+import type { ServiceStore } from './managed-services.js';
 
 export interface Check {
   name: 'config' | 'claude' | 'trust' | 'cap' | 'platform' | 'roots';
@@ -57,10 +58,10 @@ export async function checkTrust(
   };
 }
 
-export async function checkCap(backend: Backend, cap: number): Promise<Check> {
-  const labels = await backend.listManaged();
-  const statuses = await Promise.all(labels.map((label) => backend.status(label)));
-  const loaded = labels.filter((_, i) => statuses[i]?.loaded);
+export async function checkCap(store: ServiceStore, cap: number): Promise<Check> {
+  const services = await managedServices(store);
+  const statuses = await Promise.all(services.map(({ label }) => store.backend.status(label)));
+  const loaded = services.filter((_, i) => statuses[i]?.loaded).map(serviceId);
   if (loaded.length >= cap) {
     return {
       name: 'cap',

@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { FakeBackend } from '../src/backend/fake.js';
 import { checkCap, checkClaude, checkPlatform, checkTrust } from '../src/preflight.js';
 import type { ServiceSpec } from '../src/backend/types.js';
+import { writeSidecar } from '../src/sidecar.js';
 
 let tmp: string;
 
@@ -104,15 +105,17 @@ describe('checkCap', () => {
     return backend;
   }
 
-  test('fails when the cap is reached and lists loaded labels', async () => {
-    const check = await checkCap(await backendWith(5), 5);
+  test('fails at the cap, naming repo ids and labels only where no sidecar exists', async () => {
+    await writeSidecar(tmp, 'dev.duetreach.r0', { id: 'root/r0', path: '/r/r0' });
+    const check = await checkCap({ backend: await backendWith(5), stateDir: tmp }, 5);
     expect(check).toMatchObject({ name: 'cap', ok: false });
-    expect(check.message).toContain('dev.duetreach.r0');
+    expect(check.message).toContain('root/r0');
+    expect(check.message).not.toContain('dev.duetreach.r0');
     expect(check.message).toContain('dev.duetreach.r4');
   });
 
   test('ok below the cap', async () => {
-    expect((await checkCap(await backendWith(4), 5)).ok).toBe(true);
+    expect((await checkCap({ backend: await backendWith(4), stateDir: tmp }, 5)).ok).toBe(true);
   });
 });
 

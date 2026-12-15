@@ -174,7 +174,7 @@ describe('on', () => {
     await runOn(f.ctx(), { id: 'x/web' });
     const r = await runOn(f.ctx({ cap: 1 }), { id: 'app' });
     expect(r.ok).toBe(false);
-    expect(r.text).toContain('Cap of 1 servers reached');
+    expect(r.text).toContain('Cap of 1 servers reached: root/x/web.');
     expect(f.fake.services.has(f.appLabel)).toBe(false);
   });
 

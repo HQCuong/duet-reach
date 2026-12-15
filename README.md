@@ -108,7 +108,7 @@ States shown by `list` and `status`:
 - **Reboot or login:** everything is off. Nothing starts by itself.
 - **Crash:** launchd restarts the server after about 30 s and it reattaches the same session (observed in the design spike, see `docs/superpowers/specs/2026-12-15-duet-reach-design.md` section 3).
 - **Start timeout:** if the server does not connect within 45 s, `on` stops it, removes it and prints the last log lines.
-- **Cap:** at most 5 servers run at once (configurable). At the cap, `on` fails and lists what is running by internal launchd label (`dev.duetreach.<slug>.<hash>`), not repo id. It never stops anything for you.
+- **Cap:** at most 5 servers run at once (configurable). At the cap, `on` fails and lists what is running by repo id (or by internal launchd label, `dev.duetreach.<slug>.<hash>`, if its saved id is missing). It never stops anything for you.
 - **Worktrees:** can be turned on and are marked in `list`. Each needs its own trust prompt.
 - Logs: `~/.local/state/duet-reach/logs/`, one file per repo, rotated on each `on`.
 
