@@ -1,9 +1,9 @@
-import { mkdtemp } from 'node:fs/promises';
+import { mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { defaultConfig, loadConfig, saveConfig } from '../src/config.js';
-import { ConfigMissingError } from '../src/errors.js';
+import { ConfigInvalidError, ConfigMissingError } from '../src/errors.js';
 import { configPath, expandHome, stateDir } from '../src/paths.js';
 
 describe('paths', () => {
@@ -52,5 +52,38 @@ describe('config', () => {
   test('loadConfig rethrows other read errors', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'duet-'));
     await expect(loadConfig(dir)).rejects.not.toBeInstanceOf(ConfigMissingError);
+  });
+});
+
+describe('config validation', () => {
+  async function load(content: string): Promise<unknown> {
+    const path = join(await mkdtemp(join(tmpdir(), 'duet-')), 'config.json');
+    await writeFile(path, content);
+    return loadConfig(path);
+  }
+  const withRoots = (roots: unknown) => load(JSON.stringify({ roots, claudePath: '/c' }));
+
+  test('rejects a relative root', async () => {
+    await expect(withRoots(['rel/dir'])).rejects.toThrow(ConfigInvalidError);
+    await expect(withRoots(['rel/dir'])).rejects.toThrow('rel/dir');
+  });
+
+  test.each([['/a'], [[1]], [{}], [null]])('rejects roots %j', async (roots) => {
+    await expect(withRoots(roots)).rejects.toThrow(ConfigInvalidError);
+  });
+
+  test('rejects two roots with the same folder name, naming both', async () => {
+    const error = await withRoots(['/a/foo', '~/b/foo/']).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ConfigInvalidError);
+    expect((error as Error).message).toContain('/a/foo');
+    expect((error as Error).message).toContain(`${process.env.HOME}/b/foo`);
+  });
+
+  test('the same root listed twice is not a collision', async () => {
+    await expect(withRoots(['/a/foo', '/a/foo/'])).resolves.toBeDefined();
+  });
+
+  test('rejects malformed JSON', async () => {
+    await expect(load('{ nope')).rejects.toThrow(ConfigInvalidError);
   });
 });

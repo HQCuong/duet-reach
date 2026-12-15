@@ -1,7 +1,8 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
-import { ConfigMissingError } from './errors.js';
+import { ConfigInvalidError, ConfigMissingError } from './errors.js';
 import { configPath, expandHome } from './paths.js';
+import { validateRoots } from './roots.js';
 
 export interface Config {
   version: 1;
@@ -28,6 +29,27 @@ export function defaultConfig(partial: Partial<Config>): Config {
   };
 }
 
+function isStringArray(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((item) => typeof item === 'string');
+}
+
+function parseConfig(raw: string): Partial<Config> {
+  let data: unknown;
+  try {
+    data = JSON.parse(raw);
+  } catch {
+    throw new ConfigInvalidError('the file is not valid JSON.');
+  }
+  if (typeof data !== 'object' || data === null || Array.isArray(data)) {
+    throw new ConfigInvalidError('expected a JSON object.');
+  }
+  const { roots } = data as { roots?: unknown };
+  if (roots !== undefined && !isStringArray(roots)) {
+    throw new ConfigInvalidError('roots must be a list of folder paths.');
+  }
+  return data as Partial<Config>;
+}
+
 export async function loadConfig(path: string = configPath()): Promise<Config> {
   let raw: string;
   try {
@@ -36,8 +58,10 @@ export async function loadConfig(path: string = configPath()): Promise<Config> {
     if ((err as NodeJS.ErrnoException).code === 'ENOENT') throw new ConfigMissingError(path);
     throw err;
   }
-  const cfg = defaultConfig(JSON.parse(raw) as Partial<Config>);
-  return { ...cfg, roots: cfg.roots.map((root) => expandHome(root)) };
+  const cfg = defaultConfig(parseConfig(raw));
+  const roots = cfg.roots.map((root) => expandHome(root));
+  validateRoots(roots);
+  return { ...cfg, roots };
 }
 
 export async function saveConfig(cfg: Config, path: string = configPath()): Promise<void> {

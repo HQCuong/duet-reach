@@ -8,7 +8,7 @@ import { parseCli } from './cli-args.js';
 import type { CliArgs } from './cli-args.js';
 import { failed, messageOf } from './commands/context.js';
 import type { Ctx, Result } from './commands/context.js';
-import { runDoctor } from './commands/doctor.js';
+import { runDoctorFrom } from './commands/doctor.js';
 import { runInit } from './commands/init.js';
 import { runList } from './commands/list.js';
 import { runOff } from './commands/off.js';
@@ -56,7 +56,12 @@ interface Io {
   isTTY: boolean;
 }
 
-type CommandDef = CtxCommandDef | StandaloneCommandDef;
+// Builds the Ctx itself, so it can report a broken config instead of failing on it.
+interface DiagnosticCommandDef extends CommandBase {
+  diagnose: (buildCtx: () => Promise<Ctx>) => Promise<Result>;
+}
+
+type CommandDef = CtxCommandDef | StandaloneCommandDef | DiagnosticCommandDef;
 type Execution = (buildCtx: () => Promise<Ctx>) => Promise<Result>;
 
 const COMMANDS: Record<string, CommandDef> = {
@@ -88,7 +93,7 @@ const COMMANDS: Record<string, CommandDef> = {
       (ctx) =>
         runStatus(ctx, { id }),
   },
-  doctor: { flags: [], minArgs: 0, maxArgs: 0, build: () => (ctx) => runDoctor(ctx, {}) },
+  doctor: { flags: [], minArgs: 0, maxArgs: 0, diagnose: runDoctorFrom },
   init: {
     flags: ['root', 'depth', 'yes'],
     minArgs: 0,
@@ -111,6 +116,7 @@ function commandFor(args: CliArgs, io: Io): Execution {
     throw new UsageError(`Unexpected argument: ${args.positionals[def.maxArgs]}`);
   }
   if ('standalone' in def) return () => def.standalone(args, io);
+  if ('diagnose' in def) return (buildCtx) => def.diagnose(buildCtx);
   const command = def.build(args);
   return async (buildCtx) => command(await buildCtx());
 }

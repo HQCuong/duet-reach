@@ -1,12 +1,12 @@
 import { chmod, mkdir, readFile, symlink, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { main } from '../../src/cli.js';
 import { runInit } from '../../src/commands/init.js';
 import type { InitOptions } from '../../src/commands/init.js';
 import type { Config } from '../../src/config.js';
-import { ClaudeNotFoundError, NoRootsError } from '../../src/errors.js';
+import { ClaudeNotFoundError, ConfigInvalidError, NoRootsError } from '../../src/errors.js';
 import { createFixture } from './fixture.js';
 import type { Fixture } from './fixture.js';
 
@@ -53,6 +53,18 @@ describe('init', () => {
       waitSeconds: 45,
       env: { HOME: f.tmp },
     });
+  });
+
+  test('a relative root is saved as an absolute path', async () => {
+    await init({ roots: ['rel/dir'] });
+    expect((await readSavedConfig()).roots).toEqual([resolve('rel/dir')]);
+  });
+
+  test('roots with the same folder name are refused and nothing is written', async () => {
+    const error = await init({ roots: ['/a/foo', '/b/foo'] }).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ConfigInvalidError);
+    expect((error as Error).message).toMatch(/\/a\/foo.*\/b\/foo/);
+    await expect(readFile(configFile)).rejects.toThrow();
   });
 
   test('--depth overrides the default', async () => {

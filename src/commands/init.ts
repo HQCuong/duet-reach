@@ -1,5 +1,5 @@
 import { access } from 'node:fs/promises';
-import { dirname } from 'node:path';
+import { dirname, resolve } from 'node:path';
 import { askLine } from '../ask.js';
 import { defaultConfig, saveConfig } from '../config.js';
 import {
@@ -9,6 +9,7 @@ import {
   NoRootsError,
 } from '../errors.js';
 import { configPath, expandHome } from '../paths.js';
+import { validateRoots } from '../roots.js';
 import { which } from '../which.js';
 import type { Result } from './context.js';
 
@@ -67,7 +68,8 @@ export async function runInit(opts: InitOptions): Promise<Result> {
   if (!opts.yes && (await exists(path))) throw new ConfigExistsError(path);
   const claudePath = await which('claude', opts.env.PATH);
   if (!claudePath) throw new ClaudeNotFoundError();
-  const roots = (await chooseRoots(opts)).map((root) => expandHome(root));
+  const roots = (await chooseRoots(opts)).map((root) => resolve(expandHome(root)));
+  validateRoots(roots);
   const nodePath = await which('node', opts.env.PATH);
   const cfg = defaultConfig({
     roots,

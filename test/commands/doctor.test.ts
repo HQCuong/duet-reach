@@ -1,8 +1,10 @@
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { main } from '../../src/cli.js';
 import { runDoctor } from '../../src/commands/doctor.js';
 import { runOn } from '../../src/commands/on.js';
+import { loadConfig } from '../../src/config.js';
 import { createFixture } from './fixture.js';
 import type { Fixture } from './fixture.js';
 
@@ -40,5 +42,17 @@ describe('doctor', () => {
     const r = await runDoctor(f.ctx({}, 'linux'), {});
     expect(r.ok).toBe(false);
     expect(r.text).toContain('macOS only');
+  });
+
+  test('reports an invalid config as a failed config check', async () => {
+    const path = join(f.tmp, 'config.json');
+    await writeFile(path, JSON.stringify({ roots: ['/a/foo', '/b/foo'] }));
+    const out: string[] = [];
+    const buildCtx = async () => ({ ...f.ctx(), cfg: await loadConfig(path) });
+    expect(await main(['doctor', '--json'], buildCtx, (s) => out.push(s))).toBe(1);
+    expect(JSON.parse(out.join(''))).toMatchObject({
+      error: expect.stringContaining('/b/foo'),
+      checks: [{ name: 'config', ok: false, message: expect.stringContaining('/a/foo') }],
+    });
   });
 });

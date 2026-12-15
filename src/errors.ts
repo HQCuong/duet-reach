@@ -73,3 +73,9 @@ export class HomeMissingError extends DuetReachError {
     super('HOME is not set, so the server environment cannot be configured.');
   }
 }
+
+export class ConfigInvalidError extends DuetReachError {
+  constructor(detail: string) {
+    super(`Invalid config: ${detail}`);
+  }
+}
