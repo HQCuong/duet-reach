@@ -10,3 +10,24 @@ export class ConfigMissingError extends DuetReachError {
     super(`Config not found at ${path}. Run "duet-reach init" first.`);
   }
 }
+
+export class UnknownRepoError extends DuetReachError {
+  constructor(query: string) {
+    super(`No repo matches "${query}". Run "duet-reach list" to see available ids.`);
+  }
+}
+
+export class AmbiguousRepoError extends DuetReachError {
+  constructor(
+    query: string,
+    readonly matches: string[],
+  ) {
+    super(`"${query}" matches several repos: ${matches.join(', ')}. Use a longer id.`);
+  }
+}
+
+export class OutsideRootsError extends DuetReachError {
+  constructor(path: string) {
+    super(`${path} is outside the configured roots.`);
+  }
+}
