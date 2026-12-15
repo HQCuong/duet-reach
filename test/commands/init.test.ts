@@ -6,6 +6,7 @@ import { main } from '../../src/cli.js';
 import { runInit } from '../../src/commands/init.js';
 import type { InitOptions } from '../../src/commands/init.js';
 import type { Config } from '../../src/config.js';
+import { ClaudeNotFoundError, NoRootsError } from '../../src/errors.js';
 import { createFixture } from './fixture.js';
 import type { Fixture } from './fixture.js';
 
@@ -60,8 +61,7 @@ describe('init', () => {
   });
 
   test('no roots and no TTY fails asking for --root', async () => {
-    const result = await init({ roots: [] });
-    expect(result).toMatchObject({ ok: false, data: { error: expect.stringContaining('--root') } });
+    await expect(init({ roots: [] })).rejects.toThrow('--root');
   });
 
   test('no roots on a TTY asks, comma-separated', async () => {
@@ -71,14 +71,14 @@ describe('init', () => {
   });
 
   test('an empty answer on a TTY fails', async () => {
-    const result = await init({ roots: [], isTTY: true, ask: async () => '  ' });
-    expect(result.ok).toBe(false);
+    await expect(init({ roots: [], isTTY: true, ask: async () => '  ' })).rejects.toThrow(
+      NoRootsError,
+    );
   });
 
   test('existing config without --yes fails and is kept', async () => {
     await init({ roots: ['/first'] });
-    const result = await init({ roots: ['/second'] });
-    expect(result).toMatchObject({ ok: false, data: { error: expect.stringContaining('--yes') } });
+    await expect(init({ roots: ['/second'] })).rejects.toThrow('--yes');
     expect((await readSavedConfig()).roots).toEqual(['/first']);
   });
 
@@ -130,8 +130,7 @@ describe('init', () => {
 
   test('claude not found fails and writes nothing', async () => {
     env.PATH = '/nonexistent';
-    const result = await init();
-    expect(result).toMatchObject({ ok: false, data: { error: expect.stringContaining('claude') } });
+    await expect(init()).rejects.toThrow(ClaudeNotFoundError);
     await expect(readFile(configFile)).rejects.toThrow();
   });
 
@@ -145,8 +144,7 @@ describe('init', () => {
 
   test('HOME unset fails with a clear error', async () => {
     delete env.HOME;
-    const result = await init();
-    expect(result).toMatchObject({ ok: false, data: { error: expect.stringContaining('HOME') } });
+    await expect(init()).rejects.toThrow('HOME');
   });
 
   describe('through the CLI', () => {

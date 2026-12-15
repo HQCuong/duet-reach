@@ -5,13 +5,11 @@ import { defaultConfig, saveConfig } from '../config.js';
 import {
   ClaudeNotFoundError,
   ConfigExistsError,
-  DuetReachError,
   HomeMissingError,
   NoRootsError,
 } from '../errors.js';
 import { configPath, expandHome } from '../paths.js';
 import { which } from '../which.js';
-import { failed, messageOf } from './context.js';
 import type { Result } from './context.js';
 
 export interface InitOptions {
@@ -62,7 +60,7 @@ async function chooseRoots(opts: InitOptions): Promise<string[]> {
   return roots;
 }
 
-async function initialise(opts: InitOptions): Promise<Result> {
+export async function runInit(opts: InitOptions): Promise<Result> {
   const home = opts.env.HOME;
   if (!home) throw new HomeMissingError();
   const path = configPath(opts.env);
@@ -87,12 +85,4 @@ async function initialise(opts: InitOptions): Promise<Result> {
     ...NEXT_STEPS.map((step, i) => `${i + 1}. ${step}`),
   ].join('\n');
   return { ok: true, data: { configPath: path, config: cfg, nextSteps: NEXT_STEPS }, text };
-}
-
-export async function runInit(opts: InitOptions): Promise<Result> {
-  try {
-    return await initialise(opts);
-  } catch (error) {
-    return failed(error instanceof DuetReachError ? error.message : messageOf(error));
-  }
 }
