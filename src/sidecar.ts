@@ -6,6 +6,11 @@ export interface Sidecar {
   path: string;
 }
 
+function isSidecar(value: unknown): value is Sidecar {
+  const candidate = value as Partial<Sidecar> | null;
+  return typeof candidate?.id === 'string' && typeof candidate.path === 'string';
+}
+
 export async function writeSidecar(stateDir: string, label: string, data: Sidecar): Promise<void> {
   await mkdir(servicesDir(stateDir), { recursive: true });
   await writeFile(sidecarPath(stateDir, label), `${JSON.stringify(data)}\n`);
@@ -13,7 +18,8 @@ export async function writeSidecar(stateDir: string, label: string, data: Sideca
 
 export async function readSidecar(stateDir: string, label: string): Promise<Sidecar | undefined> {
   try {
-    return JSON.parse(await readFile(sidecarPath(stateDir, label), 'utf8')) as Sidecar;
+    const data: unknown = JSON.parse(await readFile(sidecarPath(stateDir, label), 'utf8'));
+    return isSidecar(data) ? { id: data.id, path: data.path } : undefined;
   } catch {
     return undefined;
   }

@@ -43,3 +43,9 @@ export class LaunchctlError extends DuetReachError {
 }
 
 export class UsageError extends DuetReachError {}
+
+export class NoUserIdError extends DuetReachError {
+  constructor() {
+    super('Cannot determine the current user id on this platform; duet-reach supports macOS only.');
+  }
+}

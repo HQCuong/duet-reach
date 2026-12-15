@@ -22,21 +22,28 @@ async function rowFor(ctx: Ctx, repo: Repo, managed: Set<string>): Promise<ListR
   return { id: repo.id, path: repo.path, worktree: repo.worktree, state };
 }
 
-function formatRows(rows: ListRow[], missingRoots: string[]): string {
+function formatRows(rows: ListRow[], missingRoots: string[], warnings: string[]): string {
   const width = Math.max(0, ...rows.map((row) => row.id.length));
   const lines = rows.map(
     (row) =>
       `${row.id.padEnd(width)}  ${row.state.padEnd(13)}  ${row.path}${row.worktree ? '  (worktree)' : ''}`,
   );
   if (rows.length === 0) lines.push('No repos found under the configured roots.');
-  return [...lines, ...missingRoots.map((root) => `Skipped missing root: ${root}`)].join('\n');
+  lines.push(...missingRoots.map((root) => `Skipped missing root: ${root}`));
+  lines.push(...warnings.map((warning) => `Warning: ${warning}`));
+  return lines.join('\n');
 }
 
 export async function runList(ctx: Ctx, _args: ListArgs): Promise<Result> {
-  await removeStale(ctx);
+  const stale = await removeStale(ctx);
+  const warnings = stale.failed.map(({ id, error }) => `Could not clean up ${id}: ${error}`);
   const { repos, missingRoots } = await scanRoots(ctx.cfg.roots, ctx.cfg.depth);
   const managed = new Set(await ctx.backend.listManaged());
   const rows: ListRow[] = [];
   for (const repo of repos) rows.push(await rowFor(ctx, repo, managed));
-  return { ok: true, data: rows, text: formatRows(rows, missingRoots) };
+  return {
+    ok: true,
+    data: { repos: rows, missingRoots, warnings },
+    text: formatRows(rows, missingRoots, warnings),
+  };
 }

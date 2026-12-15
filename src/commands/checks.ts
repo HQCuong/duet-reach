@@ -1,4 +1,5 @@
 import type { Check } from '../preflight.js';
+import { failed } from './context.js';
 import type { Result } from './context.js';
 
 export function formatCheck(check: Check): string {
@@ -7,5 +8,9 @@ export function formatCheck(check: Check): string {
 }
 
 export function refused(checks: Check[]): Result {
-  return { ok: false, data: { checks }, text: checks.map((check) => check.message).join('\n') };
+  return failed(checks.map((check) => check.message).join('\n'), { checks });
+}
+
+export function warningsOf(checks: Check[]): string[] {
+  return checks.filter((check) => check.ok && check.warn).map((check) => check.message);
 }

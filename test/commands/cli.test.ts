@@ -1,0 +1,88 @@
+import { writeFile } from 'node:fs/promises';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { main } from '../../src/cli.js';
+import { ConfigMissingError } from '../../src/errors.js';
+import { createFixture } from './fixture.js';
+import type { Fixture } from './fixture.js';
+
+let f: Fixture;
+let out: string[];
+const print = (s: string) => out.push(s);
+const run = (...argv: string[]) => main(argv, async () => f.ctx(), print);
+const json = () => JSON.parse(out.join('\n')) as unknown;
+
+beforeEach(async () => {
+  f = await createFixture();
+  out = [];
+});
+afterEach(() => f.cleanup());
+
+describe('cli', () => {
+  test('--json prints parseable JSON and exit 0 on success', async () => {
+    expect(await run('list', '--json')).toBe(0);
+    expect(json()).toMatchObject({ repos: expect.any(Array) });
+  });
+
+  test('--json prints parseable JSON and exit code 1 on failure', async () => {
+    expect(await run('on', 'nope', '--json')).toBe(1);
+    expect(json()).toEqual({ error: expect.stringContaining('nope') });
+  });
+
+  test('--json for a refused on carries error and checks', async () => {
+    await writeFile(f.claudeJsonPath, JSON.stringify({ projects: {} }));
+    expect(await run('on', 'app', '--json')).toBe(1);
+    expect(json()).toMatchObject({
+      error: expect.stringContaining('trust prompt'),
+      checks: expect.any(Array),
+    });
+  });
+
+  test('an unexpected error becomes a failure result', async () => {
+    const code = await main(
+      ['status', '--json'],
+      async () => {
+        throw new Error('disk on fire');
+      },
+      print,
+    );
+    expect(code).toBe(1);
+    expect(json()).toEqual({ error: expect.stringContaining('disk on fire') });
+  });
+
+  test('missing config is reported with exit 1', async () => {
+    const code = await main(
+      ['doctor'],
+      async () => {
+        throw new ConfigMissingError('/x/config.json');
+      },
+      print,
+    );
+    expect(code).toBe(1);
+    expect(out.join('\n')).toContain('/x/config.json');
+  });
+
+  test.each([
+    [['bogus']],
+    [['on']],
+    [['on', 'a', 'b']],
+    [['off']],
+    [['off', 'app', '--all']],
+    [['list', 'extra']],
+    [['doctor', 'extra']],
+    [['status', '--all']],
+    [['list', '--root', '/x']],
+    [['on', 'app', '--yes']],
+    [['status', '--nope']],
+  ])('usage error: %j', async (argv) => {
+    const buildCtx = vi.fn(async () => f.ctx());
+    expect(await main(argv, buildCtx, print)).toBe(1);
+    expect(buildCtx).not.toHaveBeenCalled();
+  });
+
+  test('--help prints usage with exit 0', async () => {
+    const buildCtx = vi.fn(async () => f.ctx());
+    expect(await main(['--help'], buildCtx, print)).toBe(0);
+    expect(out.join('\n')).toContain('Usage');
+    expect(buildCtx).not.toHaveBeenCalled();
+  });
+});

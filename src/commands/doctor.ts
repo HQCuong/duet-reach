@@ -3,6 +3,7 @@ import { checkClaude, checkPlatform, checkTrust } from '../preflight.js';
 import type { Check } from '../preflight.js';
 import { readSidecar } from '../sidecar.js';
 import { formatCheck } from './checks.js';
+import { failed } from './context.js';
 import type { Ctx, Result } from './context.js';
 
 export type DoctorArgs = Record<string, never>;
@@ -31,12 +32,11 @@ export async function runDoctor(ctx: Ctx, _args: DoctorArgs): Promise<Result> {
     { name: 'config', ok: true, message: 'Config loaded.' },
     await rootsCheck(ctx),
     await checkClaude(ctx.cfg.claudePath),
-    checkPlatform(),
+    checkPlatform(ctx.platform),
     ...(await loadedTrustChecks(ctx)),
   ];
-  return {
-    ok: checks.every((check) => check.ok),
-    data: { checks },
-    text: checks.map(formatCheck).join('\n'),
-  };
+  const text = checks.map(formatCheck).join('\n');
+  const failures = checks.filter((check) => !check.ok).map((check) => check.message);
+  if (failures.length > 0) return failed(failures.join('\n'), { checks }, text);
+  return { ok: true, data: { checks }, text };
 }

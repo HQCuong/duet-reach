@@ -7,10 +7,20 @@ export interface Ctx {
   stateDir: string;
   now: () => Date;
   claudeJsonPath: string;
+  platform: string;
 }
 
 export interface Result {
   ok: boolean;
   data: unknown;
   text: string;
+}
+
+// Every failure carries `error`, so `--json` consumers can rely on one field.
+export function failed(error: string, details: Record<string, unknown> = {}, text = error): Result {
+  return { ok: false, data: { error, ...details }, text };
+}
+
+export function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }

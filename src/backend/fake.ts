@@ -5,6 +5,7 @@ export class FakeBackend implements Backend {
   readonly calls: string[] = [];
   private readonly stale = new Set<string>();
   onStart?: (spec: ServiceSpec) => void;
+  onStop?: (label: string) => void;
 
   async start(spec: ServiceSpec): Promise<void> {
     this.calls.push(`start:${spec.label}`);
@@ -15,6 +16,7 @@ export class FakeBackend implements Backend {
 
   async stop(label: string): Promise<void> {
     this.calls.push(`stop:${label}`);
+    this.onStop?.(label);
     this.services.delete(label);
     this.stale.delete(label);
   }

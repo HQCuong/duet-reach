@@ -13,17 +13,17 @@ export function repoId(root: string, repoPath: string): string {
   return rel === '' ? basename(root) : `${basename(root)}/${rel}`;
 }
 
-function uniqueMatch(query: string, matches: Repo[]): Repo | undefined {
+function uniqueMatch<T extends { id: string }>(query: string, matches: T[]): T | undefined {
   if (matches.length > 1) {
     throw new AmbiguousRepoError(
       query,
-      matches.map((repo) => repo.id),
+      matches.map((match) => match.id),
     );
   }
   return matches[0];
 }
 
-export function resolveId(query: string, repos: Repo[]): Repo {
+export function resolveId<T extends { id: string }>(query: string, repos: T[]): T {
   const exact = uniqueMatch(
     query,
     repos.filter((repo) => repo.id === query),

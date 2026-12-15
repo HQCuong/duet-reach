@@ -6,14 +6,15 @@ import { fileURLToPath } from 'node:url';
 import { LaunchdBackend } from './backend/launchd.js';
 import { parseCli } from './cli-args.js';
 import type { CliArgs } from './cli-args.js';
+import { failed, messageOf } from './commands/context.js';
+import type { Ctx, Result } from './commands/context.js';
 import { runDoctor } from './commands/doctor.js';
 import { runList } from './commands/list.js';
 import { runOff } from './commands/off.js';
 import { runOn } from './commands/on.js';
 import { runStatus } from './commands/status.js';
-import type { Ctx, Result } from './commands/context.js';
 import { loadConfig } from './config.js';
-import { DuetReachError, UsageError } from './errors.js';
+import { DuetReachError, NoUserIdError, UsageError } from './errors.js';
 import { stateDir } from './paths.js';
 import { realRunner } from './runner.js';
 import { plistDir } from './state-layout.js';
@@ -33,62 +34,87 @@ Options:
 
 type Command = (ctx: Ctx) => Promise<Result>;
 
-function requireId(args: CliArgs): string {
-  if (!args.id) throw new UsageError(`${args.command} needs a repo id.`);
-  return args.id;
+interface CommandDef {
+  flags: string[];
+  minArgs: number;
+  maxArgs: number;
+  build: (args: CliArgs) => Command;
 }
 
+const COMMANDS: Record<string, CommandDef> = {
+  list: { flags: [], minArgs: 0, maxArgs: 0, build: () => (ctx) => runList(ctx, {}) },
+  on: {
+    flags: [],
+    minArgs: 1,
+    maxArgs: 1,
+    build:
+      ({ positionals: [id = ''] }) =>
+      (ctx) =>
+        runOn(ctx, { id }),
+  },
+  off: {
+    flags: ['all'],
+    minArgs: 0,
+    maxArgs: 1,
+    build: ({ all, positionals: [id] }) => {
+      if (all === (id !== undefined)) throw new UsageError('off takes a repo id or --all.');
+      return (ctx) => runOff(ctx, all ? { all } : { id });
+    },
+  },
+  status: {
+    flags: [],
+    minArgs: 0,
+    maxArgs: 1,
+    build:
+      ({ positionals: [id] }) =>
+      (ctx) =>
+        runStatus(ctx, { id }),
+  },
+  doctor: { flags: [], minArgs: 0, maxArgs: 0, build: () => (ctx) => runDoctor(ctx, {}) },
+};
+
 function commandFor(args: CliArgs): Command {
-  switch (args.command) {
-    case 'list':
-      return (ctx) => runList(ctx, {});
-    case 'on': {
-      const id = requireId(args);
-      return (ctx) => runOn(ctx, { id });
-    }
-    case 'off': {
-      const target = args.all ? { all: true } : { id: requireId(args) };
-      return (ctx) => runOff(ctx, target);
-    }
-    case 'status':
-      return (ctx) => runStatus(ctx, { id: args.id });
-    case 'doctor':
-      return (ctx) => runDoctor(ctx, {});
-    default:
-      throw new UsageError(args.command ? `Unknown command: ${args.command}\n\n${USAGE}` : USAGE);
+  const def = args.command === undefined ? undefined : COMMANDS[args.command];
+  if (!def) {
+    throw new UsageError(args.command ? `Unknown command: ${args.command}\n\n${USAGE}` : USAGE);
   }
+  const extraFlag = args.flags.find((flag) => !def.flags.includes(flag));
+  if (extraFlag) throw new UsageError(`${args.command} does not take --${extraFlag}.`);
+  const count = args.positionals.length;
+  if (count < def.minArgs) throw new UsageError(`${args.command} needs a repo id.`);
+  if (count > def.maxArgs) {
+    throw new UsageError(`Unexpected argument: ${args.positionals[def.maxArgs]}`);
+  }
+  return def.build(args);
+}
+
+function currentUid(): number {
+  if (!process.getuid) throw new NoUserIdError();
+  return process.getuid();
 }
 
 async function realCtx(): Promise<Ctx> {
   const dir = stateDir();
   return {
     cfg: await loadConfig(),
-    backend: new LaunchdBackend(realRunner, plistDir(dir), process.getuid?.() ?? 0),
+    backend: new LaunchdBackend(realRunner, plistDir(dir), currentUid()),
     stateDir: dir,
     now: () => new Date(),
     claudeJsonPath: join(homedir(), '.claude.json'),
+    platform: process.platform,
   };
 }
 
-function failure(error: DuetReachError): Result {
-  return { ok: false, data: { error: error.message }, text: error.message };
+function failureOf(error: unknown): Result {
+  if (error instanceof DuetReachError) return failed(error.message);
+  return failed(`Unexpected error: ${messageOf(error)}`);
 }
 
-async function execute(
-  argv: string[],
-  buildCtx: () => Promise<Ctx>,
-): Promise<Result & { json: boolean }> {
-  let json = argv.includes('--json');
-  try {
-    const args = parseCli(argv);
-    json = args.json;
-    if (args.help) return { ok: true, data: { usage: USAGE }, text: USAGE, json };
-    const command = commandFor(args);
-    return { ...(await command(await buildCtx())), json };
-  } catch (error) {
-    if (error instanceof DuetReachError) return { ...failure(error), json };
-    throw error;
-  }
+async function execute(argv: string[], buildCtx: () => Promise<Ctx>): Promise<Result> {
+  const args = parseCli(argv);
+  if (args.help) return { ok: true, data: { usage: USAGE }, text: USAGE };
+  const command = commandFor(args);
+  return command(await buildCtx());
 }
 
 export async function main(
@@ -96,8 +122,9 @@ export async function main(
   buildCtx: () => Promise<Ctx> = realCtx,
   print: (line: string) => void = (line) => console.log(line),
 ): Promise<number> {
-  const result = await execute(argv, buildCtx);
-  print(result.json ? JSON.stringify(result.data) : result.text);
+  const result = await execute(argv, buildCtx).catch(failureOf);
+  // A parse failure still honours --json, so agents always get JSON when they ask for it.
+  print(argv.includes('--json') ? JSON.stringify(result.data) : result.text);
   return result.ok ? 0 : 1;
 }
 
@@ -113,13 +140,7 @@ function isEntryPoint(): boolean {
 }
 
 if (isEntryPoint()) {
-  main(process.argv.slice(2)).then(
-    (code) => {
-      process.exitCode = code;
-    },
-    (error: unknown) => {
-      console.error(error);
-      process.exitCode = 1;
-    },
-  );
+  void main(process.argv.slice(2)).then((code) => {
+    process.exitCode = code;
+  });
 }
