@@ -1,0 +1,9 @@
+[2026-12-15T07:31:38.404Z] Serving /Users/me/acme/shop/shop-portal · Spawn mode: same-dir · Max concurrent sessions: 32 · Environment ID: env_01EXAMPLEenvironmentXYZ
+[2026-12-15T07:31:38.411Z] Code anywhere with the Claude mobile app or https://claude.ai/code?environment=env_01EXAMPLEenvironmentXYZ
+[2026-12-15T07:31:40.398Z] Connected · https://claude.ai/code/session_01EXAMPLEsessionXYZ?from=cli
+[2026-12-15T07:32:09.162Z] Serving /Users/me/acme/shop/shop-portal · Spawn mode: same-dir · Max concurrent sessions: 32 · Environment ID: env_01EXAMPLEenvironmentXYZ
+[2026-12-15T07:32:09.168Z] Code anywhere with the Claude mobile app or https://claude.ai/code?environment=env_01EXAMPLEenvironmentXYZ
+[2026-12-15T07:32:11.211Z] Connected · https://claude.ai/code/session_01EXAMPLEsessionXYZ?from=cli
+[2026-12-15T07:34:11.097Z] Shutting down 1 active session…
+[2026-12-15T07:34:11.758Z] Session disconnected · session_01EXAMPLEsessionXYZ
+[2026-12-15T07:34:11.759Z] Environment preserved. Restart `claude remote-control` to reconnect existing sessions.

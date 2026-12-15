@@ -1,0 +1,126 @@
+import { appendFile, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { classify, parseLog } from '../src/logparse.js';
+import type { LogInfo } from '../src/logparse.js';
+import { rotateLog, tailLines, waitForConnected } from '../src/logfile.js';
+
+const fixture = await readFile(new URL('./fixtures/server.log', import.meta.url), 'utf8');
+const NOW = new Date('2026-12-15T07:32:20Z');
+const SERVING = (iso: string) =>
+  `[${iso}] Serving /repo · Spawn mode: same-dir · Environment ID: env_abc\n`;
+const CONNECTED = (iso: string) =>
+  `[${iso}] Connected · https://claude.ai/code/session_x?from=cli\n`;
+
+let tmp: string;
+beforeEach(async () => {
+  tmp = await mkdtemp(join(tmpdir(), 'duet-log-'));
+});
+afterEach(async () => {
+  await rm(tmp, { recursive: true, force: true });
+});
+
+describe('parseLog', () => {
+  test('parses environment id and session url', () => {
+    const info = parseLog(fixture, NOW);
+    expect(info.environmentId).toBe('env_01EXAMPLEenvironmentXYZ');
+    expect(info.sessionUrl).toBe('https://claude.ai/code/session_01EXAMPLEsessionXYZ');
+    expect(info.connected).toBe(true);
+    expect(info.lastServingAt).toEqual(new Date('2026-12-15T07:32:09.162Z'));
+    expect(info.servingCountLast5Min).toBe(2);
+  });
+
+  test('Connected before the last Serving does not count', () => {
+    const text = CONNECTED('2026-12-15T07:31:00Z') + SERVING('2026-12-15T07:32:00Z');
+    const info = parseLog(text, NOW);
+    expect(info.connected).toBe(false);
+    expect(info.sessionUrl).toBeUndefined();
+  });
+
+  test('only counts Serving lines within the last 5 minutes', () => {
+    const text = SERVING('2026-12-15T07:20:00Z') + SERVING('2026-12-15T07:31:00Z');
+    expect(parseLog(text, NOW).servingCountLast5Min).toBe(1);
+  });
+
+  test('empty or unknown text yields an empty result', () => {
+    expect(parseLog('garbage\n', NOW)).toEqual({ connected: false, servingCountLast5Min: 0 });
+  });
+});
+
+describe('classify', () => {
+  const base: LogInfo = { connected: false, servingCountLast5Min: 0 };
+
+  test('not loaded is off', () => {
+    expect(classify(false, { ...base, connected: true })).toBe('off');
+  });
+  test('connected is on', () => {
+    expect(classify(true, { ...base, connected: true, servingCountLast5Min: 5 })).toBe('on');
+  });
+  test('fewer than 3 recent Serving lines is starting', () => {
+    expect(classify(true, { ...base, servingCountLast5Min: 1 })).toBe('starting');
+    expect(classify(true, { ...base, servingCountLast5Min: 2 })).toBe('starting');
+  });
+  test('3 recent Serving lines without Connected is crash-looping', () => {
+    expect(classify(true, { ...base, servingCountLast5Min: 3 })).toBe('crash-looping');
+  });
+});
+
+describe('waitForConnected', () => {
+  test('ignores a stale Connected line before the offset', async () => {
+    const log = join(tmp, 's.log');
+    await writeFile(log, CONNECTED('2026-12-15T07:31:00Z'));
+    const { size } = await stat(log);
+    await appendFile(log, SERVING('2026-12-15T07:32:00Z'));
+    expect(await waitForConnected(log, size, 300, 20)).toBeNull();
+  });
+
+  test('resolves when Connected is appended', async () => {
+    const log = join(tmp, 's.log');
+    await writeFile(log, '');
+    const pending = waitForConnected(log, 0, 500, 20);
+    setTimeout(() => {
+      void appendFile(log, SERVING('2026-12-15T07:32:00Z') + CONNECTED('2026-12-15T07:32:01Z'));
+    }, 60);
+    const info = await pending;
+    expect(info?.connected).toBe(true);
+    expect(info?.sessionUrl).toBe('https://claude.ai/code/session_x');
+  });
+
+  test('treats unknown format as not connected', async () => {
+    const log = join(tmp, 's.log');
+    await writeFile(log, 'Connected somewhere else\nrandom\n');
+    expect(await waitForConnected(log, 0, 200, 20)).toBeNull();
+  });
+
+  test('waits for a log file that does not exist yet', async () => {
+    expect(await waitForConnected(join(tmp, 'missing.log'), 0, 100, 20)).toBeNull();
+  });
+});
+
+describe('rotateLog', () => {
+  test('moves file to .1 and replaces older .1', async () => {
+    const log = join(tmp, 's.log');
+    await writeFile(`${log}.1`, 'old');
+    await writeFile(log, 'new');
+    await rotateLog(log);
+    expect(await readFile(`${log}.1`, 'utf8')).toBe('new');
+    await expect(stat(log)).rejects.toThrow();
+  });
+
+  test('is a no-op when the log is absent', async () => {
+    await expect(rotateLog(join(tmp, 'none.log'))).resolves.toBeUndefined();
+  });
+});
+
+describe('tailLines', () => {
+  test('returns the last n non-empty lines', async () => {
+    const log = join(tmp, 's.log');
+    await writeFile(log, 'a\nb\nc\nd\n');
+    expect(await tailLines(log, 2)).toEqual(['c', 'd']);
+  });
+
+  test('returns an empty list when the log is absent', async () => {
+    expect(await tailLines(join(tmp, 'none.log'), 5)).toEqual([]);
+  });
+});
