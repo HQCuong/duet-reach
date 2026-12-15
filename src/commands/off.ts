@@ -2,7 +2,7 @@ import { labelFor } from '../backend/label.js';
 import { UnknownRepoError, UsageError } from '../errors.js';
 import { checkPlatform } from '../preflight.js';
 import { resolveId } from '../repo-id.js';
-import { readSidecar } from '../sidecar.js';
+import { managedServices } from '../managed-services.js';
 import { refused } from './checks.js';
 import { failed } from './context.js';
 import type { Ctx, Result } from './context.js';
@@ -20,7 +20,7 @@ interface Target {
 }
 
 async function offAll(ctx: Ctx): Promise<Result> {
-  const report = await stopEach(ctx, await ctx.backend.listManaged());
+  const report = await stopEach(ctx, await managedServices(ctx));
   if (report.failed.length > 0) {
     const lines = report.failed.map(({ id, error }) => `Could not stop ${id}: ${error}`);
     return failed(lines.join('\n'), { ...report });
@@ -30,12 +30,9 @@ async function offAll(ctx: Ctx): Promise<Result> {
 }
 
 async function managedTargets(ctx: Ctx): Promise<Target[]> {
-  const targets: Target[] = [];
-  for (const label of await ctx.backend.listManaged()) {
-    const sidecar = await readSidecar(ctx.stateDir, label);
-    if (sidecar) targets.push({ id: sidecar.id, label });
-  }
-  return targets;
+  return (await managedServices(ctx)).flatMap(({ label, sidecar }) =>
+    sidecar ? [{ id: sidecar.id, label }] : [],
+  );
 }
 
 // Managed services first, so a running repo whose folder was moved or deleted can still be stopped.

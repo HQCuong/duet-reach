@@ -1,5 +1,6 @@
 import { mkdir, readdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { isEnoent } from '../errno.js';
 import { LaunchctlError } from '../errors.js';
 import type { Runner } from '../runner.js';
 import { LABEL_PREFIX } from './label.js';
@@ -53,7 +54,7 @@ export class LaunchdBackend implements Backend {
     try {
       names = await readdir(this.plistDir);
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
+      if (isEnoent(error)) return [];
       throw error;
     }
     return names

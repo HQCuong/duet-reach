@@ -1,5 +1,6 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
+import { isEnoent } from './errno.js';
 import { ConfigInvalidError, ConfigMissingError } from './errors.js';
 import { configPath, expandHome } from './paths.js';
 import { validateRoots } from './roots.js';
@@ -55,7 +56,7 @@ export async function loadConfig(path: string = configPath()): Promise<Config> {
   try {
     raw = await readFile(path, 'utf8');
   } catch (err) {
-    if ((err as NodeJS.ErrnoException).code === 'ENOENT') throw new ConfigMissingError(path);
+    if (isEnoent(err)) throw new ConfigMissingError(path);
     throw err;
   }
   const cfg = defaultConfig(parseConfig(raw));

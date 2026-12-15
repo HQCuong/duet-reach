@@ -1,5 +1,5 @@
 import { labelFor } from '../backend/label.js';
-import { readSidecar } from '../sidecar.js';
+import { managedServices, serviceId } from '../managed-services.js';
 import type { Ctx, Result } from './context.js';
 import { findRepo } from './find-repo.js';
 import { formatStatusRow, statusRow } from './status-row.js';
@@ -11,9 +11,8 @@ export interface StatusArgs {
 
 async function managedRows(ctx: Ctx): Promise<StatusRow[]> {
   const rows: StatusRow[] = [];
-  for (const label of await ctx.backend.listManaged()) {
-    const id = (await readSidecar(ctx.stateDir, label))?.id ?? label;
-    rows.push(await statusRow(ctx, label, id));
+  for (const service of await managedServices(ctx)) {
+    rows.push(await statusRow(ctx, service.label, serviceId(service)));
   }
   return rows;
 }

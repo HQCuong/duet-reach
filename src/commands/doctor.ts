@@ -2,7 +2,7 @@ import { scanRoots } from '../discover.js';
 import { ConfigInvalidError, ConfigMissingError } from '../errors.js';
 import { checkClaude, checkPlatform, checkTrust } from '../preflight.js';
 import type { Check } from '../preflight.js';
-import { readSidecar } from '../sidecar.js';
+import { managedServices } from '../managed-services.js';
 import { formatCheck } from './checks.js';
 import { failed } from './context.js';
 import type { Ctx, Result } from './context.js';
@@ -19,8 +19,7 @@ async function rootsCheck(ctx: Ctx): Promise<Check> {
 
 async function loadedTrustChecks(ctx: Ctx): Promise<Check[]> {
   const checks: Check[] = [];
-  for (const label of await ctx.backend.listManaged()) {
-    const sidecar = await readSidecar(ctx.stateDir, label);
+  for (const { label, sidecar } of await managedServices(ctx)) {
     if (!sidecar || !(await ctx.backend.status(label)).loaded) continue;
     const check = await checkTrust(sidecar.path, ctx.claudeJsonPath);
     checks.push({ ...check, message: `${sidecar.id}: ${check.message}` });

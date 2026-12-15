@@ -1,20 +1,17 @@
 import { open, readFile, rename } from 'node:fs/promises';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { isEnoent } from './errno.js';
 import { parseLog } from './logparse.js';
 import type { LogInfo } from './logparse.js';
 
 const DEFAULT_POLL_MS = 250;
-
-function isNotFound(error: unknown): boolean {
-  return (error as NodeJS.ErrnoException).code === 'ENOENT';
-}
 
 async function readFrom(path: string, offset: number): Promise<string> {
   let handle;
   try {
     handle = await open(path, 'r');
   } catch (error) {
-    if (isNotFound(error)) return '';
+    if (isEnoent(error)) return '';
     throw error;
   }
   try {
@@ -54,7 +51,7 @@ export async function rotateLog(logPath: string): Promise<void> {
   try {
     await rename(logPath, `${logPath}.1`);
   } catch (error) {
-    if (!isNotFound(error)) throw error;
+    if (!isEnoent(error)) throw error;
   }
 }
 
@@ -63,7 +60,7 @@ export async function tailLines(logPath: string, n: number): Promise<string[]> {
   try {
     text = await readFile(logPath, 'utf8');
   } catch (error) {
-    if (isNotFound(error)) return [];
+    if (isEnoent(error)) return [];
     throw error;
   }
   return text.split('\n').filter(Boolean).slice(-n);
