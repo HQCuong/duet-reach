@@ -12,6 +12,7 @@ import { refused, warningsOf } from './checks.js';
 import { failed } from './context.js';
 import type { Ctx, Result } from './context.js';
 import { findRepo } from './find-repo.js';
+import { whileInterruptible } from './interrupt.js';
 import { formatStatusRow, statusRow } from './status-row.js';
 import { stopQuietly } from './stop-service.js';
 
@@ -73,8 +74,13 @@ async function launch(ctx: Ctx, run: Launch): Promise<Result> {
   await rotateLog(spec.logPath);
   await writeSidecar(ctx.stateDir, spec.label, { id, path: spec.cwd });
   try {
-    await ctx.backend.start(spec);
-    const info = await waitForConnected(spec.logPath, 0, ctx.cfg.waitSeconds * 1000);
+    const info = await whileInterruptible(
+      async () => {
+        await ctx.backend.start(spec);
+        return waitForConnected(spec.logPath, 0, ctx.cfg.waitSeconds * 1000);
+      },
+      () => stopQuietly(ctx, spec.label),
+    );
     if (!info) return await timedOut(ctx, run);
     return connected(run, info, (await ctx.backend.status(spec.label)).pid);
   } catch (error) {
