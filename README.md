@@ -43,10 +43,22 @@ don't. You ask in Duet. It does the rest.
 
 ## A morning with duet-reach
 
-> _An illustrative example. The repo names are made up; the steps and timings come from our own
-> end-to-end test._
+> _An illustrative example. The repo names are made up. Turning a repo on and off, the timings and
+> reusing an idle server come from our own end-to-end test; the conversation with the entry-point
+> session follows the setup described below._
 
-It's 9:10. A bug report lands: checkout totals are off by a cent. You're in Duet, planning the day.
+**8:50, once a day.** You open Terminal in a small folder of its own and start the entry-point
+session, the one Claude session that knows how to use duet-reach:
+
+```sh
+cd ~/duet-entry
+claude remote-control --name duet-entry
+```
+
+You leave that window open and go to Duet. From now on, `duet-entry` is your front desk for every
+repo on the Mac.
+
+**9:10.** A bug report lands: checkout totals are off by a cent. You're in Duet, planning the day.
 The fix lives in `checkout-api`, a repo with its own `CLAUDE.md`, a set of team skills and a project
 tool that knows the database schema.
 
@@ -54,23 +66,30 @@ tool that knows the database schema.
 wait, switch back to Duet and hunt for the new session. Or you'd skip all that, open a session
 somewhere higher up, and explain the project to Claude from scratch.
 
-**With duet-reach**, you stay where you are:
+**With duet-reach**, you stay where you are and message `duet-entry`:
 
-> **You:** Turn on checkout-api.
+> **You → duet-entry:** Turn on checkout-api.
 >
-> **Duet:** `checkout-api` is on. Here's the session: _claude.ai/code/session_…_
+> **duet-entry:** _runs `duet-reach on checkout-api`_
+>
+> **duet-entry:** `checkout-api` is on. Here's the session: _claude.ai/code/session_…_
 
 A few seconds later you're in a session inside `checkout-api`. Claude already has the project's
 instructions and tools. You find the rounding bug, fix it, run the tests, open the pull request.
 
-At 10:30 you close the session and ask for a new one in the same repo: the server is still there,
-idle, ready. At lunch:
+**10:30.** You close that session and open a new one in the same repo for the follow-up: the server
+is still there, idle, ready. No need to ask `duet-entry` again.
 
-> **You:** Turn off checkout-api.
+**12:00.** Back to `duet-entry`:
+
+> **You → duet-entry:** What's running? Turn off checkout-api.
 >
-> **Duet:** `checkout-api` is off.
+> **duet-entry:** _runs `duet-reach status`, then `duet-reach off checkout-api`_
+>
+> **duet-entry:** Only `checkout-api` was on. It's off now.
 
-Nothing keeps running. Tomorrow, a different repo, same one message.
+Nothing keeps running except `duet-entry`, waiting for the next repo. Tomorrow, a different repo,
+same one message.
 
 ## Get started
 
