@@ -139,6 +139,7 @@ async function realCtx(): Promise<Ctx> {
     now: () => new Date(),
     claudeJsonPath: join(homedir(), '.claude.json'),
     platform: process.platform,
+    unloadWait: { intervalMs: 250, timeoutMs: 10_000 },
   };
 }
 

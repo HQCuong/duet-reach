@@ -69,6 +69,7 @@ export async function createFixture(): Promise<Fixture> {
         now: () => NOW,
         claudeJsonPath: f.claudeJsonPath,
         platform,
+        unloadWait: { intervalMs: 1, timeoutMs: 50 },
       };
     },
     async trust(...paths) {

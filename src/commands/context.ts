@@ -1,6 +1,11 @@
 import type { Backend } from '../backend/types.js';
 import type { Config } from '../config.js';
 
+export interface UnloadWait {
+  intervalMs: number;
+  timeoutMs: number;
+}
+
 export interface Ctx {
   cfg: Config;
   backend: Backend;
@@ -8,6 +13,7 @@ export interface Ctx {
   now: () => Date;
   claudeJsonPath: string;
   platform: string;
+  unloadWait: UnloadWait;
 }
 
 export interface Result {

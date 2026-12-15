@@ -7,7 +7,7 @@ import { managedServices } from '../managed-services.js';
 import { refused } from './checks.js';
 import { failed } from './context.js';
 import type { Ctx, Result } from './context.js';
-import { stopEach, stopService } from './stop-service.js';
+import { stopEach, stopQuietly } from './stop-service.js';
 
 export interface OffArgs {
   id?: string;
@@ -55,7 +55,8 @@ async function findTarget(ctx: Ctx, query: string): Promise<Target> {
 async function offOne(ctx: Ctx, query: string): Promise<Result> {
   const { id, label } = await findTarget(ctx, query);
   const wasRunning = (await ctx.backend.status(label)).loaded;
-  await stopService(ctx, label);
+  const error = await stopQuietly(ctx, label);
+  if (error !== undefined) return failed(`Could not stop ${id}: ${error}`, { id, wasRunning });
   const text = wasRunning ? `Off: ${id}.` : `${id} was not running.`;
   return { ok: true, data: { id, wasRunning }, text };
 }

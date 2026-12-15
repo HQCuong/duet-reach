@@ -6,7 +6,7 @@ import { rotateLog, tailLines, waitForConnected } from '../logfile.js';
 import type { LogInfo } from '../logparse.js';
 import { checkCap, checkClaude, checkPlatform, checkTrust } from '../preflight.js';
 import { buildSpec } from '../service-spec.js';
-import { writeSidecar } from '../sidecar.js';
+import { readSidecar, writeSidecar } from '../sidecar.js';
 import { logsDir } from '../state-layout.js';
 import { refused, warningsOf } from './checks.js';
 import { failed } from './context.js';
@@ -15,6 +15,7 @@ import { findRepo } from './find-repo.js';
 import { whileInterruptible } from './interrupt.js';
 import { formatStatusRow, statusRow } from './status-row.js';
 import { stopQuietly } from './stop-service.js';
+import { waitUntilUnloaded } from './wait-unloaded.js';
 
 export interface OnArgs {
   id: string;
@@ -103,7 +104,11 @@ export async function runOn(ctx: Ctx, args: OnArgs): Promise<Result> {
   if (!platform.ok) return refused([platform]);
   const spec = buildSpec(ctx.cfg, repo, ctx.stateDir);
   // Before the cap check, so a running repo at the cap still reports itself.
-  if ((await ctx.backend.status(spec.label)).loaded) return alreadyLoaded(ctx, spec.label, repo.id);
+  if ((await ctx.backend.status(spec.label)).loaded) {
+    // Loaded without a sidecar is a job being torn down, not a running server.
+    if (await readSidecar(ctx.stateDir, spec.label)) return alreadyLoaded(ctx, spec.label, repo.id);
+    await waitUntilUnloaded(ctx, spec.label);
+  }
   const checks = await Promise.all([
     checkClaude(ctx.cfg.claudePath),
     checkTrust(repo.path, ctx.claudeJsonPath),

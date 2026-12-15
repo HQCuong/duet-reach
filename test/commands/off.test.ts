@@ -94,3 +94,31 @@ describe('off --all', () => {
     expect(f.fake.services.has(f.webLabel)).toBe(false);
   });
 });
+
+describe('off waits until the server is gone', () => {
+  test('waits through a few status calls while launchd still reports it loaded', async () => {
+    await runOn(f.ctx(), { id: 'app' });
+    f.fake.lingerAfterStop(3);
+    const r = await runOff(f.ctx(), { id: 'app' });
+    expect(r.ok).toBe(true);
+    expect(f.fake.calls.filter((c) => c === `status:${f.appLabel}`).length).toBeGreaterThan(3);
+    expect(existsSync(sidecarPath(f.stateDir, f.appLabel))).toBe(false);
+  });
+
+  test('fails for that id when it is still loaded after the timeout', async () => {
+    await runOn(f.ctx(), { id: 'app' });
+    f.fake.lingerAfterStop(Infinity);
+    const r = await runOff(f.ctx(), { id: 'app' });
+    expect(r.ok).toBe(false);
+    expect(r.text).toContain('still stopping');
+  });
+
+  test('--all reports the id that is still stopping', async () => {
+    await runOn(f.ctx(), { id: 'app' });
+    f.fake.lingerAfterStop(Infinity);
+    const r = await runOff(f.ctx(), { all: true });
+    expect(r.ok).toBe(false);
+    expect(r.text).toContain('root/team/app');
+    expect(r.text).toContain('still stopping');
+  });
+});

@@ -42,6 +42,12 @@ export class LaunchctlError extends DuetReachError {
   }
 }
 
+export class StillStoppingError extends DuetReachError {
+  constructor(label: string, seconds: number) {
+    super(`${label} is still stopping after ${seconds} s; launchd has not unloaded it yet.`);
+  }
+}
+
 export class UsageError extends DuetReachError {}
 
 export class NoUserIdError extends DuetReachError {

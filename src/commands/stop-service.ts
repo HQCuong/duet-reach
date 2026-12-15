@@ -3,6 +3,7 @@ import type { ManagedService } from '../managed-services.js';
 import { removeSidecar } from '../sidecar.js';
 import { messageOf } from './context.js';
 import type { Ctx } from './context.js';
+import { waitUntilUnloaded } from './wait-unloaded.js';
 
 export interface StopReport {
   stopped: string[];
@@ -11,6 +12,8 @@ export interface StopReport {
 
 export async function stopService(ctx: Ctx, label: string): Promise<void> {
   await ctx.backend.stop(label);
+  // launchd can keep reporting the job as loaded for seconds after bootout returns.
+  await waitUntilUnloaded(ctx, label);
   await removeSidecar(ctx.stateDir, label);
 }
 

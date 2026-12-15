@@ -109,7 +109,9 @@ describe('on', () => {
   test('an unexpected error after start stops the job and is rethrown', async () => {
     f.fake.onStart = (spec) => {
       void appendFile(spec.logPath, servingLine(NOW) + CONNECTED);
-      f.fake.status = async () => {
+      const original = f.fake.status.bind(f.fake);
+      f.fake.status = async (label) => {
+        f.fake.status = original; // only the first read fails, so the cleanup can confirm the stop
         throw new Error('status exploded');
       };
     };
@@ -137,6 +139,21 @@ describe('on', () => {
       alreadyRunning: true,
     });
     expect(starts()).toHaveLength(1);
+  });
+
+  test('loaded without a sidecar (being torn down) waits, then starts normally', async () => {
+    f.fake.tearDown(f.appLabel, 3);
+    f.connectOnStart();
+    const r = await runOn(f.ctx(), { id: 'app' });
+    expect(r.ok).toBe(true);
+    expect(r.data).toMatchObject({ alreadyRunning: false });
+    expect(starts()).toHaveLength(1);
+  });
+
+  test('loaded without a sidecar that never unloads → clear failure, nothing started', async () => {
+    f.fake.tearDown(f.appLabel, Infinity);
+    await expect(runOn(f.ctx(), { id: 'app' })).rejects.toThrow('still stopping');
+    expect(starts()).toHaveLength(0);
   });
 
   test('untrusted repo refused with error and checks, nothing started', async () => {
