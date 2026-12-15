@@ -7,6 +7,7 @@ import type { LogInfo } from '../src/logparse.js';
 import { rotateLog, tailLines, waitForConnected } from '../src/logfile.js';
 
 const fixture = await readFile(new URL('./fixtures/server.log', import.meta.url), 'utf8');
+const idle = await readFile(new URL('./fixtures/server-idle.log', import.meta.url), 'utf8');
 const NOW = new Date('2026-12-15T07:32:20Z');
 const SERVING = (iso: string) =>
   `[${iso}] Serving /repo · Spawn mode: same-dir · Environment ID: env_abc\n`;
@@ -38,11 +39,29 @@ describe('parseLog', () => {
     expect(info.sessionUrl).toBe('https://claude.ai/code/session_01EXAMPLEsessionXYZ');
   });
 
-  test('disconnect after Connected means not connected', () => {
-    for (const line of ['Shutting down 1 active session…', 'Session disconnected · session_x']) {
-      const text = SERVING('2026-12-15T07:32:00Z') + CONNECTED('2026-12-15T07:32:01Z');
-      expect(parseLog(`${text}[2026-12-15T07:32:05Z] ${line}\n`, NOW).connected).toBe(false);
-    }
+  test('Shutting down after Connected means not connected', () => {
+    const text = SERVING('2026-12-15T07:32:00Z') + CONNECTED('2026-12-15T07:32:01Z');
+    const info = parseLog(`${text}[2026-12-15T07:32:05Z] Shutting down 1 active session…\n`, NOW);
+    expect(info.connected).toBe(false);
+  });
+
+  test('idle server after its session ended is connected without a session url', () => {
+    const info = parseLog(idle, new Date('2026-12-15T08:54:00Z'));
+    expect(info.connected).toBe(true);
+    expect(info.sessionUrl).toBeUndefined();
+    expect(classify(true, info)).toBe('on');
+  });
+
+  test('Session disconnected alone keeps the server connected', () => {
+    const text = SERVING('2026-12-15T07:32:00Z') + CONNECTED('2026-12-15T07:32:01Z');
+    const info = parseLog(`${text}[2026-12-15T07:32:05Z] Session disconnected · session_x\n`, NOW);
+    expect(info.connected).toBe(true);
+    expect(info.sessionUrl).toBeUndefined();
+  });
+
+  test('Ready after Serving counts as connected', () => {
+    const info = parseLog(SERVING('2026-12-15T07:32:00Z') + '[2026-12-15T07:32:01Z] Ready\n', NOW);
+    expect(info.connected).toBe(true);
   });
 
   test('Serving line without environment id still ends the previous run', () => {

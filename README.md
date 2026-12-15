@@ -100,7 +100,7 @@ States shown by `list` and `status`:
 
 | State           | Meaning                                                                                                      |
 | --------------- | ------------------------------------------------------------------------------------------------------------ |
-| `on`            | Loaded and connected                                                                                         |
+| `on`            | Server reachable (a session may or may not be attached; `status` shows `(idle)` when none is)                |
 | `starting`      | Loaded, not connected yet                                                                                    |
 | `crash-looping` | Loaded, but restarting repeatedly (3 or more `Serving` log lines in 5 minutes, none followed by `Connected`) |
 | `off`           | Not loaded                                                                                                   |

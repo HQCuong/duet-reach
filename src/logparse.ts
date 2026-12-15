@@ -13,7 +13,9 @@ const CRASH_LOOP_SERVINGS = 3;
 
 const SERVING = /^\[([^\]]+)\] Serving /;
 const ENVIRONMENT_ID = /Environment ID: (env_\S+)/;
-const DISCONNECTED = /^\[[^\]]+\] (Shutting down|Session disconnected)/;
+const READY = /^\[[^\]]+\] Ready\b/;
+const SHUTTING_DOWN = /^\[[^\]]+\] Shutting down/;
+const SESSION_ENDED = /^\[[^\]]+\] Session (disconnected|completed)/;
 const CONNECTED = /^\[[^\]]+\] Connected · (https:\/\/claude\.ai\/code\/session_[^\s?]+)/;
 
 interface ServingLine {
@@ -33,17 +35,23 @@ function parseServing(line: string): ServingLine | undefined {
   };
 }
 
-function lastSessionUrl(lines: string[]): string | undefined {
-  let url: string | undefined;
-  for (const line of lines) {
-    if (DISCONNECTED.test(line)) url = undefined;
-    else url = parseConnectedUrl(line) ?? url;
-  }
-  return url;
+interface RunState {
+  connected: boolean;
+  sessionUrl?: string;
 }
 
-function parseConnectedUrl(line: string): string | undefined {
-  return CONNECTED.exec(line)?.[1];
+// An idle server (session ended, still serving) stays connected, just with no session.
+function runState(lines: string[]): RunState {
+  const state: RunState = { connected: false };
+  for (const line of lines) {
+    const url = CONNECTED.exec(line)?.[1];
+    if (url) Object.assign(state, { connected: true, sessionUrl: url });
+    else if (READY.test(line)) state.connected = true;
+    else if (SHUTTING_DOWN.test(line))
+      Object.assign(state, { connected: false, sessionUrl: undefined });
+    else if (SESSION_ENDED.test(line)) state.sessionUrl = undefined;
+  }
+  return state;
 }
 
 export function parseLog(text: string, now: Date): LogInfo {
@@ -55,12 +63,12 @@ export function parseLog(text: string, now: Date): LogInfo {
   });
 
   const last = servings.at(-1);
-  const sessionUrl = lastSessionUrl(lines.slice((last?.index ?? -1) + 1));
+  const { connected, sessionUrl } = runState(lines.slice((last?.index ?? -1) + 1));
   const windowStart = now.getTime() - WINDOW_MS;
 
   return {
     lastServingAt: last?.line.at,
-    connected: sessionUrl !== undefined,
+    connected,
     environmentId: last?.line.environmentId,
     sessionUrl,
     servingCountLast5Min: servings.filter(

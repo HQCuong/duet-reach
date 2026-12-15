@@ -35,6 +35,6 @@ export async function statusRow(ctx: Ctx, label: string, id: string): Promise<St
 
 export function formatStatusRow(row: StatusRow): string {
   const pid = row.pid === undefined ? '' : `  pid ${row.pid}`;
-  const url = row.sessionUrl ? `  ${row.sessionUrl}` : '';
-  return `${row.id}  ${row.state}${pid}${url}`;
+  const session = row.sessionUrl ?? (row.state === 'on' ? '(idle)' : '');
+  return `${row.id}  ${row.state}${pid}${session && `  ${session}`}`;
 }

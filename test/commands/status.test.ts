@@ -1,6 +1,7 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { formatStatusRow } from '../../src/commands/status-row.js';
 import { runStatus } from '../../src/commands/status.js';
 import { writeSidecar } from '../../src/sidecar.js';
 import { logPath } from '../../src/state-layout.js';
@@ -60,5 +61,10 @@ describe('status', () => {
     const r = await runStatus(f.ctx(), {});
     expect(r.data).toEqual({ servers: [] });
     expect(r.text).toContain('No servers');
+  });
+
+  test('on row without a session reads idle', () => {
+    const row = { id: 'a/b', state: 'on' as const, pid: 7, logPath: 'x' };
+    expect(formatStatusRow(row)).toBe('a/b  on  pid 7  (idle)');
   });
 });

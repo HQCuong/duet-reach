@@ -65,7 +65,10 @@ function connected({ id, spec, warnings }: Launch, info: LogInfo, pid?: number):
     warnings,
     alreadyRunning: false,
   };
-  const text = [`${id} is on: ${info.sessionUrl}`, ...warnings.map((w) => `Warning: ${w}`)];
+  const text = [
+    `${id} is on: ${info.sessionUrl ?? '(idle)'}`,
+    ...warnings.map((w) => `Warning: ${w}`),
+  ];
   return { ok: true, data, text: text.join('\n') };
 }
 
