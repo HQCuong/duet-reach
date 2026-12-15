@@ -39,8 +39,15 @@ export async function stopEach(ctx: Ctx, services: ManagedService[]): Promise<St
 
 export async function removeStale(ctx: Ctx): Promise<StopReport> {
   const stale: ManagedService[] = [];
+  const unclear: StopReport['failed'] = [];
   for (const service of await managedServices(ctx)) {
-    if (!(await ctx.backend.status(service.label)).loaded) stale.push(service);
+    try {
+      if (!(await ctx.backend.status(service.label)).loaded) stale.push(service);
+    } catch (error) {
+      // The job may still be running, so it is reported and left alone.
+      unclear.push({ id: serviceId(service), error: messageOf(error) });
+    }
   }
-  return stopEach(ctx, stale);
+  const report = await stopEach(ctx, stale);
+  return { ...report, failed: [...unclear, ...report.failed] };
 }

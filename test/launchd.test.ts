@@ -80,6 +80,13 @@ describe('LaunchdBackend.status', () => {
     const { runner } = fakeRunner({ print: PRINT_NOT_FOUND });
     expect(await new LaunchdBackend(runner, dir, 501).status(LABEL)).toEqual({ loaded: false });
   });
+
+  test.each([1, 3, 5])('any other print failure (exit %i) throws LaunchctlError', async (code) => {
+    const { runner } = fakeRunner({ print: { code, stdout: '', stderr: 'odd\n' } });
+    const error = await new LaunchdBackend(runner, dir, 501).status(LABEL).catch((e) => e);
+    expect(error).toBeInstanceOf(LaunchctlError);
+    expect(error).toMatchObject({ code, stderr: 'odd\n' });
+  });
 });
 
 describe('LaunchdBackend.start', () => {

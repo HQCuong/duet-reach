@@ -55,6 +55,22 @@ describe('list', () => {
     expect(r.text).toContain('stuck');
   });
 
+  test('an unclear status answer is a warning and stops nothing', async () => {
+    await runOn(f.ctx(), { id: 'app' });
+    const status = f.fake.status.bind(f.fake);
+    let calls = 0;
+    f.fake.status = async (label) => {
+      calls += 1;
+      if (calls === 1) throw new LaunchctlError('print', 5, 'odd answer');
+      return status(label);
+    };
+    const r = await runList(f.ctx(), {});
+    expect(r.ok).toBe(true);
+    expect(r.data).toMatchObject({ warnings: [expect.stringContaining('odd answer')] });
+    expect(f.fake.calls).not.toContain(`stop:${f.appLabel}`);
+    expect(existsSync(sidecarPath(f.stateDir, f.appLabel))).toBe(true);
+  });
+
   test('skips a missing root and mentions it', async () => {
     const gone = join(f.tmp, 'gone');
     const r = await runList(f.ctx({ roots: [f.root, gone] }), {});

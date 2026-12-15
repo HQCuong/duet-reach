@@ -10,7 +10,8 @@ import type { Backend, ServiceSpec, ServiceStatus } from './types.js';
 
 // Observed on macOS: bootout of an unknown label exits 3 ("No such process");
 // 113 ("Could not find service") is what print returns for the same case.
-const BOOTOUT_NOT_FOUND = new Set([3, 113]);
+const PRINT_NOT_FOUND = 113;
+const BOOTOUT_NOT_FOUND = new Set([3, PRINT_NOT_FOUND]);
 const PLIST_EXT = '.plist';
 
 export class LaunchdBackend implements Backend {
@@ -46,7 +47,10 @@ export class LaunchdBackend implements Backend {
 
   async status(label: string): Promise<ServiceStatus> {
     const result = await this.launchctl(['print', `gui/${this.uid}/${label}`]);
-    return result.code === 0 ? parseLaunchctlPrint(result.stdout) : { loaded: false };
+    if (result.code === 0) return parseLaunchctlPrint(result.stdout);
+    // Any other failure says nothing about whether the job runs, so it must not read as "off".
+    if (result.code === PRINT_NOT_FOUND) return { loaded: false };
+    throw new LaunchctlError('print', result.code, result.stderr);
   }
 
   async listManaged(): Promise<string[]> {
