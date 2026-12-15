@@ -242,6 +242,22 @@ server may be crash-looping.
 4. Open the new session in that repo from Duet. You can close it and open new ones while the
    server is on. When finished, ask the entry-point session to turn it off.
 
+#### Add a rule
+
+Without a rule, Duet may open a session in a repo with its own "create session" tool. In our test
+that session stayed pending, waiting for a server that wasn't running. Add a rule so Duet goes through
+duet-reach instead:
+
+- **Claude Duet**: its instructions
+- **Claude Code**: `CLAUDE.md`
+- Or the equivalent in your agent
+
+**Example rule:**
+
+```txt
+To open a repo on my Mac, never use "create session" directly: ask the "duet-entry" session to run `duet-reach on <repo> --json` and use the sessionUrl it returns. To stop it, ask duet-entry to run `duet-reach off <repo>`.
+```
+
 #### What has to keep running
 
 | Part                    | Keep it running?                | Notes                                                                                                                                                                                    |
