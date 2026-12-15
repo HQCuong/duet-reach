@@ -11,13 +11,14 @@
     "dist"
   ],
   "engines": {
-    "node": ">=18"
+    "node": ">=18.3"
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "test": "vitest run",
     "lint": "tsc --noEmit && prettier --check .",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "prepublishOnly": "npm run build && npm test && npm run lint"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

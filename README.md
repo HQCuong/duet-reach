@@ -8,7 +8,7 @@ Claude Duet can only open a session in a repo if `claude remote-control` is alre
 
 ## Install
 
-Requires macOS and Node 18 or newer.
+Requires macOS and Node 18.3 or newer.
 
 ```sh
 npm i -g duet-reach
