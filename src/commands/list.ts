@@ -1,0 +1,42 @@
+import { labelFor } from '../backend/label.js';
+import { scanRoots } from '../discover.js';
+import type { Repo } from '../discover.js';
+import type { ServerState } from '../logparse.js';
+import type { Ctx, Result } from './context.js';
+import { statusRow } from './status-row.js';
+import { removeStale } from './stop-service.js';
+
+export type ListArgs = Record<string, never>;
+
+interface ListRow {
+  id: string;
+  path: string;
+  worktree: boolean;
+  state: ServerState;
+}
+
+async function rowFor(ctx: Ctx, repo: Repo, managed: Set<string>): Promise<ListRow> {
+  const label = labelFor(repo.id, repo.path);
+  // Only managed labels can be loaded; skipping the rest avoids one launchctl call per repo.
+  const state = managed.has(label) ? (await statusRow(ctx, label, repo.id)).state : 'off';
+  return { id: repo.id, path: repo.path, worktree: repo.worktree, state };
+}
+
+function formatRows(rows: ListRow[], missingRoots: string[]): string {
+  const width = Math.max(0, ...rows.map((row) => row.id.length));
+  const lines = rows.map(
+    (row) =>
+      `${row.id.padEnd(width)}  ${row.state.padEnd(13)}  ${row.path}${row.worktree ? '  (worktree)' : ''}`,
+  );
+  if (rows.length === 0) lines.push('No repos found under the configured roots.');
+  return [...lines, ...missingRoots.map((root) => `Skipped missing root: ${root}`)].join('\n');
+}
+
+export async function runList(ctx: Ctx, _args: ListArgs): Promise<Result> {
+  await removeStale(ctx);
+  const { repos, missingRoots } = await scanRoots(ctx.cfg.roots, ctx.cfg.depth);
+  const managed = new Set(await ctx.backend.listManaged());
+  const rows: ListRow[] = [];
+  for (const repo of repos) rows.push(await rowFor(ctx, repo, managed));
+  return { ok: true, data: rows, text: formatRows(rows, missingRoots) };
+}

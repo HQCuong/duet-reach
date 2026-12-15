@@ -1,0 +1,42 @@
+import { scanRoots } from '../discover.js';
+import { checkClaude, checkPlatform, checkTrust } from '../preflight.js';
+import type { Check } from '../preflight.js';
+import { readSidecar } from '../sidecar.js';
+import { formatCheck } from './checks.js';
+import type { Ctx, Result } from './context.js';
+
+export type DoctorArgs = Record<string, never>;
+
+async function rootsCheck(ctx: Ctx): Promise<Check> {
+  const { missingRoots } = await scanRoots(ctx.cfg.roots, ctx.cfg.depth);
+  if (missingRoots.length === 0) {
+    return { name: 'roots', ok: true, message: `${ctx.cfg.roots.length} roots found.` };
+  }
+  return { name: 'roots', ok: false, message: `Missing roots: ${missingRoots.join(', ')}.` };
+}
+
+async function loadedTrustChecks(ctx: Ctx): Promise<Check[]> {
+  const checks: Check[] = [];
+  for (const label of await ctx.backend.listManaged()) {
+    const sidecar = await readSidecar(ctx.stateDir, label);
+    if (!sidecar || !(await ctx.backend.status(label)).loaded) continue;
+    const check = await checkTrust(sidecar.path, ctx.claudeJsonPath);
+    checks.push({ ...check, message: `${sidecar.id}: ${check.message}` });
+  }
+  return checks;
+}
+
+export async function runDoctor(ctx: Ctx, _args: DoctorArgs): Promise<Result> {
+  const checks: Check[] = [
+    { name: 'config', ok: true, message: 'Config loaded.' },
+    await rootsCheck(ctx),
+    await checkClaude(ctx.cfg.claudePath),
+    checkPlatform(),
+    ...(await loadedTrustChecks(ctx)),
+  ];
+  return {
+    ok: checks.every((check) => check.ok),
+    data: { checks },
+    text: checks.map(formatCheck).join('\n'),
+  };
+}

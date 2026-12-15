@@ -46,6 +46,10 @@ export async function waitForConnected(
   }
 }
 
+export function readLog(logPath: string): Promise<string> {
+  return readFrom(logPath, 0);
+}
+
 export async function rotateLog(logPath: string): Promise<void> {
   try {
     await rename(logPath, `${logPath}.1`);

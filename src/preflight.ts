@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import type { Backend } from './backend/types.js';
 
 export interface Check {
-  name: 'claude' | 'trust' | 'cap' | 'platform' | 'roots';
+  name: 'config' | 'claude' | 'trust' | 'cap' | 'platform' | 'roots';
   ok: boolean;
   warn?: boolean;
   message: string;

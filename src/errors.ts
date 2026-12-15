@@ -41,3 +41,5 @@ export class LaunchctlError extends DuetReachError {
     super(`launchctl ${action} failed (exit ${code}): ${stderr.trim()}`);
   }
 }
+
+export class UsageError extends DuetReachError {}
