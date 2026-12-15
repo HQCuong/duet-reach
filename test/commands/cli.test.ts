@@ -84,6 +84,16 @@ describe('cli', () => {
     expect(buildCtx).not.toHaveBeenCalled();
   });
 
+  test.each(['constructor', '__proto__', 'toString'])(
+    'inherited name %s is an unknown command',
+    async (name) => {
+      const buildCtx = vi.fn(async () => f.ctx());
+      expect(await main([name], buildCtx, print)).toBe(1);
+      expect(out.join('\n')).toContain(`Unknown command: ${name}`);
+      expect(buildCtx).not.toHaveBeenCalled();
+    },
+  );
+
   test('--help prints usage with exit 0', async () => {
     const buildCtx = vi.fn(async () => f.ctx());
     expect(await main(['--help'], buildCtx, print)).toBe(0);

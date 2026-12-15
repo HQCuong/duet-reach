@@ -104,7 +104,11 @@ const COMMANDS: Record<string, CommandDef> = {
 };
 
 function commandFor(args: CliArgs, io: Io): Execution {
-  const def = args.command === undefined ? undefined : COMMANDS[args.command];
+  // hasOwn keeps inherited names such as "constructor" from looking like commands.
+  const def =
+    args.command !== undefined && Object.hasOwn(COMMANDS, args.command)
+      ? COMMANDS[args.command]
+      : undefined;
   if (!def) {
     throw new UsageError(args.command ? `Unknown command: ${args.command}\n\n${USAGE}` : USAGE);
   }
