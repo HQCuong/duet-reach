@@ -245,8 +245,8 @@ server may be crash-looping.
 #### Add a rule
 
 Without a rule, Duet may open a session in a repo with its own "create session" tool. In our test
-that session stayed pending, waiting for a server that wasn't running. Add a rule so Duet goes through
-duet-reach instead:
+that session stayed pending, waiting for a server that wasn't running. Add a rule so Duet goes
+through duet-reach instead, and you can just say "update this PR" or "fix this issue":
 
 - **Claude Duet**: its instructions
 - **Claude Code**: `CLAUDE.md`
@@ -255,8 +255,15 @@ duet-reach instead:
 **Example rule:**
 
 ```txt
-To open a repo on my Mac, never use "create session" directly: ask the "duet-entry" session to run `duet-reach on <repo> --json` and use the sessionUrl it returns. To stop it, ask duet-entry to run `duet-reach off <repo>`.
+When a task needs code on my Mac (update a PR, fix an issue, any change in a repo), never use "create session" directly. Instead:
+1. Ask the "duet-entry" session to run `duet-reach list --json` and pick the repo whose folder name matches the GitHub repo. If none or several match, ask me.
+2. Ask duet-entry to run `duet-reach on <id> --json` and use the session from its sessionUrl (reuse it if alreadyRunning).
+3. Send the task to that session, with the PR or issue link.
+4. When the task is done and I confirm, ask duet-entry to run `duet-reach off <id>`.
 ```
+
+Two tasks in the same repo at the same time share one working tree, so they can get in each
+other's way (for example by switching branches). Finish one before starting the next.
 
 #### What has to keep running
 
