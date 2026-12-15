@@ -1,9 +1,11 @@
-import { rm } from 'node:fs/promises';
+import { mkdir, rm } from 'node:fs/promises';
+import { join } from 'node:path';
 import { existsSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { runOff } from '../../src/commands/off.js';
 import { runOn } from '../../src/commands/on.js';
-import { LaunchctlError } from '../../src/errors.js';
+import { labelFor } from '../../src/backend/label.js';
+import { AmbiguousRepoError, LaunchctlError } from '../../src/errors.js';
 import { sidecarPath } from '../../src/state-layout.js';
 import { createFixture } from './fixture.js';
 import type { Fixture } from './fixture.js';
@@ -37,6 +39,24 @@ describe('off <id>', () => {
     const r = await runOff(f.ctx(), { id: 'app' });
     expect(r).toMatchObject({ ok: true, data: { wasRunning: true } });
     expect(f.fake.services.size).toBe(0);
+  });
+
+  test('an exact scanned id wins over a suffix of a running id', async () => {
+    const runningPath = join(f.root, 'x', 'foo');
+    await mkdir(join(runningPath, '.git'), { recursive: true });
+    await f.trust(runningPath);
+    expect((await runOn(f.ctx(), { id: 'x/foo' })).ok).toBe(true);
+    const fooRoot = join(f.tmp, 'foo');
+    await mkdir(join(fooRoot, '.git'), { recursive: true });
+    const r = await runOff(f.ctx({ roots: [f.root, fooRoot] }), { id: 'foo' });
+    expect(r).toMatchObject({ ok: true, data: { id: 'foo', wasRunning: false } });
+    expect(f.fake.services.has(labelFor('root/x/foo', runningPath))).toBe(true);
+  });
+
+  test('a suffix matching a running and a scanned repo is ambiguous', async () => {
+    await runOn(f.ctx(), { id: 'x/web' });
+    await expect(runOff(f.ctx(), { id: 'web' })).rejects.toThrow(AmbiguousRepoError);
+    expect(f.fake.services.has(f.webLabel)).toBe(true);
   });
 
   test('refused on a non-macOS platform', async () => {

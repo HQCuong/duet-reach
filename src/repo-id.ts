@@ -23,11 +23,15 @@ function uniqueMatch<T extends { id: string }>(query: string, matches: T[]): T |
   return matches[0];
 }
 
-export function resolveId<T extends { id: string }>(query: string, repos: T[]): T {
-  const exact = uniqueMatch(
+export function exactMatch<T extends { id: string }>(query: string, repos: T[]): T | undefined {
+  return uniqueMatch(
     query,
     repos.filter((repo) => repo.id === query),
   );
+}
+
+export function resolveId<T extends { id: string }>(query: string, repos: T[]): T {
+  const exact = exactMatch(query, repos);
   if (exact) return exact;
   const suffix = uniqueMatch(
     query,

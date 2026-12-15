@@ -1,12 +1,12 @@
 import { labelFor } from '../backend/label.js';
-import { UnknownRepoError, UsageError } from '../errors.js';
+import { scanRoots } from '../discover.js';
+import { UsageError } from '../errors.js';
 import { checkPlatform } from '../preflight.js';
-import { resolveId } from '../repo-id.js';
+import { exactMatch, resolveId } from '../repo-id.js';
 import { managedServices } from '../managed-services.js';
 import { refused } from './checks.js';
 import { failed } from './context.js';
 import type { Ctx, Result } from './context.js';
-import { findRepo } from './find-repo.js';
 import { stopEach, stopService } from './stop-service.js';
 
 export interface OffArgs {
@@ -35,15 +35,21 @@ async function managedTargets(ctx: Ctx): Promise<Target[]> {
   );
 }
 
-// Managed services first, so a running repo whose folder was moved or deleted can still be stopped.
+async function scannedTargets(ctx: Ctx): Promise<Target[]> {
+  const { repos } = await scanRoots(ctx.cfg.roots, ctx.cfg.depth);
+  return repos.map((repo) => ({ id: repo.id, label: labelFor(repo.id, repo.path) }));
+}
+
+// Managed ids come from sidecars, so a running repo whose folder was moved or deleted can still be
+// stopped. Exact ids are tried before any suffix, so "foo" never stops a running "x/foo" by accident.
 async function findTarget(ctx: Ctx, query: string): Promise<Target> {
-  try {
-    return resolveId(query, await managedTargets(ctx));
-  } catch (error) {
-    if (!(error instanceof UnknownRepoError)) throw error;
-  }
-  const repo = await findRepo(ctx, query);
-  return { id: repo.id, label: labelFor(repo.id, repo.path) };
+  const managed = await managedTargets(ctx);
+  const exactManaged = exactMatch(query, managed);
+  if (exactManaged) return exactManaged;
+  const scanned = await scannedTargets(ctx);
+  const managedIds = new Set(managed.map((target) => target.id));
+  const union = [...managed, ...scanned.filter((target) => !managedIds.has(target.id))];
+  return exactMatch(query, scanned) ?? resolveId(query, union);
 }
 
 async function offOne(ctx: Ctx, query: string): Promise<Result> {

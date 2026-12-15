@@ -88,7 +88,7 @@ Never run this session with bypassPermissions.
 
 ## Security model
 
-- Input is a repo id only: never a path, never extra flags. For `on` and `status`, the id must match a scanned repo. `off <id>` first matches managed servers by their saved id, so it can stop a repo whose folder was moved or deleted.
+- Input is a repo id only: never a path, never extra flags. For `on` and `status`, the id must match a scanned repo. `off <id>` also matches managed servers by their saved id, so it can stop a repo whose folder was moved or deleted. It tries an exact id first (managed, then scanned) and only then a suffix across both, so `foo` never stops a running `x/foo` when a repo with id `foo` exists.
 - The repo's real path (symlinks resolved) must sit inside a configured root.
 - Child processes are started with a fixed argument list and no shell.
 - No network listener and no port are opened.
