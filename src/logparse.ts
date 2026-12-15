@@ -11,20 +11,35 @@ export type ServerState = 'on' | 'starting' | 'crash-looping' | 'off';
 const WINDOW_MS = 5 * 60 * 1000;
 const CRASH_LOOP_SERVINGS = 3;
 
-const SERVING = /^\[([^\]]+)\] Serving .*Environment ID: (env_\S+)/;
+const SERVING = /^\[([^\]]+)\] Serving /;
+const ENVIRONMENT_ID = /Environment ID: (env_\S+)/;
+const DISCONNECTED = /^\[[^\]]+\] (Shutting down|Session disconnected)/;
 const CONNECTED = /^\[[^\]]+\] Connected · (https:\/\/claude\.ai\/code\/session_[^\s?]+)/;
 
 interface ServingLine {
-  at: Date;
-  environmentId: string;
+  at?: Date;
+  environmentId?: string;
 }
 
+// Any Serving line is a run boundary, even if its details fail to parse, so a
+// format change can never leave a previous run's Connected line in force.
 function parseServing(line: string): ServingLine | undefined {
   const match = SERVING.exec(line);
   if (!match) return undefined;
   const at = new Date(match[1] ?? '');
-  if (Number.isNaN(at.getTime())) return undefined;
-  return { at, environmentId: match[2] ?? '' };
+  return {
+    at: Number.isNaN(at.getTime()) ? undefined : at,
+    environmentId: ENVIRONMENT_ID.exec(line)?.[1],
+  };
+}
+
+function lastSessionUrl(lines: string[]): string | undefined {
+  let url: string | undefined;
+  for (const line of lines) {
+    if (DISCONNECTED.test(line)) url = undefined;
+    else url = parseConnectedUrl(line) ?? url;
+  }
+  return url;
 }
 
 function parseConnectedUrl(line: string): string | undefined {
@@ -40,11 +55,7 @@ export function parseLog(text: string, now: Date): LogInfo {
   });
 
   const last = servings.at(-1);
-  const sessionUrl = lines
-    .slice((last?.index ?? -1) + 1)
-    .map(parseConnectedUrl)
-    .filter((url) => url !== undefined)
-    .at(-1);
+  const sessionUrl = lastSessionUrl(lines.slice((last?.index ?? -1) + 1));
   const windowStart = now.getTime() - WINDOW_MS;
 
   return {
@@ -53,7 +64,10 @@ export function parseLog(text: string, now: Date): LogInfo {
     environmentId: last?.line.environmentId,
     sessionUrl,
     servingCountLast5Min: servings.filter(
-      ({ line }) => line.at.getTime() > windowStart && line.at <= now,
+      ({ line }) =>
+        line.at !== undefined &&
+        line.at.getTime() > windowStart &&
+        line.at.getTime() <= now.getTime(),
     ).length,
   };
 }

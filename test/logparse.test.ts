@@ -25,10 +25,43 @@ describe('parseLog', () => {
   test('parses environment id and session url', () => {
     const info = parseLog(fixture, NOW);
     expect(info.environmentId).toBe('env_01EXAMPLEenvironmentXYZ');
-    expect(info.sessionUrl).toBe('https://claude.ai/code/session_01EXAMPLEsessionXYZ');
-    expect(info.connected).toBe(true);
+    expect(info.sessionUrl).toBeUndefined();
+    expect(info.connected).toBe(false);
     expect(info.lastServingAt).toEqual(new Date('2026-12-15T07:32:09.162Z'));
     expect(info.servingCountLast5Min).toBe(2);
+  });
+
+  test('fixture truncated before shutdown is connected', () => {
+    const live = fixture.slice(0, fixture.indexOf('[2026-12-15T07:34:11.097Z]'));
+    const info = parseLog(live, NOW);
+    expect(info.connected).toBe(true);
+    expect(info.sessionUrl).toBe('https://claude.ai/code/session_01EXAMPLEsessionXYZ');
+  });
+
+  test('disconnect after Connected means not connected', () => {
+    for (const line of ['Shutting down 1 active session…', 'Session disconnected · session_x']) {
+      const text = SERVING('2026-12-15T07:32:00Z') + CONNECTED('2026-12-15T07:32:01Z');
+      expect(parseLog(`${text}[2026-12-15T07:32:05Z] ${line}\n`, NOW).connected).toBe(false);
+    }
+  });
+
+  test('Serving line without environment id still ends the previous run', () => {
+    const text =
+      SERVING('2026-12-15T07:31:00Z') +
+      CONNECTED('2026-12-15T07:31:01Z') +
+      '[2026-12-15T07:32:00Z] Serving /repo · new format\n';
+    const info = parseLog(text, NOW);
+    expect(info.connected).toBe(false);
+    expect(info.environmentId).toBeUndefined();
+    expect(info.servingCountLast5Min).toBe(2);
+  });
+
+  test('Serving line with unparseable timestamp is a boundary but not counted', () => {
+    const text = CONNECTED('2026-12-15T07:31:01Z') + '[not-a-date] Serving /repo\n';
+    const info = parseLog(text, NOW);
+    expect(info.connected).toBe(false);
+    expect(info.lastServingAt).toBeUndefined();
+    expect(info.servingCountLast5Min).toBe(0);
   });
 
   test('Connected before the last Serving does not count', () => {
@@ -91,6 +124,18 @@ describe('waitForConnected', () => {
     const log = join(tmp, 's.log');
     await writeFile(log, 'Connected somewhere else\nrandom\n');
     expect(await waitForConnected(log, 0, 200, 20)).toBeNull();
+  });
+
+  test('ignores a half-written trailing line', async () => {
+    const log = join(tmp, 's.log');
+    await writeFile(log, CONNECTED('2026-12-15T07:32:01Z').trimEnd());
+    expect(await waitForConnected(log, 0, 100, 20)).toBeNull();
+  });
+
+  test('reads from 0 when the file is shorter than the offset', async () => {
+    const log = join(tmp, 's.log');
+    await writeFile(log, SERVING('2026-12-15T07:32:00Z') + CONNECTED('2026-12-15T07:32:01Z'));
+    expect((await waitForConnected(log, 99999, 200, 20))?.connected).toBe(true);
   });
 
   test('waits for a log file that does not exist yet', async () => {

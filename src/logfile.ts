@@ -19,9 +19,13 @@ async function readFrom(path: string, offset: number): Promise<string> {
   }
   try {
     const { size } = await handle.stat();
-    const buffer = Buffer.alloc(Math.max(0, size - offset));
-    const { bytesRead } = await handle.read(buffer, 0, buffer.length, offset);
-    return buffer.subarray(0, bytesRead).toString('utf8');
+    // A file shorter than the offset was truncated or replaced: start over.
+    const start = size < offset ? 0 : offset;
+    const buffer = Buffer.alloc(size - start);
+    const { bytesRead } = await handle.read(buffer, 0, buffer.length, start);
+    const text = buffer.subarray(0, bytesRead).toString('utf8');
+    // Ignore a half-written trailing line.
+    return text.slice(0, text.lastIndexOf('\n') + 1);
   } finally {
     await handle.close();
   }
