@@ -27,7 +27,7 @@ duet-reach init --root ~/projects --root ~/work
 duet-reach doctor
 ```
 
-`init` writes `~/.config/duet-reach/config.json` (or under `XDG_CONFIG_HOME`). Options: `--depth <n>` (how deep to look for repos, default 3) and `--yes` (overwrite an existing config).
+`init` writes `~/.config/duet-reach/config.json` (or under `XDG_CONFIG_HOME`). Options: `--depth <n>` (how deep to look for repos, default 3) and `--yes` (overwrite an existing config). Relative roots are saved as absolute paths. Two roots may not share a folder name (for example `~/a/projects` and `~/b/projects`), because repo ids start with the root's folder name; `init` refuses such roots and `doctor` reports them in an existing config.
 
 ## Commands
 
