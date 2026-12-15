@@ -27,7 +27,7 @@ duet-reach init --root ~/projects --root ~/work
 duet-reach doctor
 ```
 
-`init` writes `~/.config/duet-reach/config.json` (or under `XDG_CONFIG_HOME`). Options: `--depth <n>` (how deep to look for repos, default 3) and `--yes` (skip prompts).
+`init` writes `~/.config/duet-reach/config.json` (or under `XDG_CONFIG_HOME`). Options: `--depth <n>` (how deep to look for repos, default 3) and `--yes` (overwrite an existing config).
 
 ## Commands
 
@@ -46,11 +46,11 @@ Add `--json` to any command for machine-readable output. The JSON is the command
 
 - Every failure has an `error` string. Refusals (failed preflight checks) also carry `checks`.
 - `list` returns `{ repos, missingRoots, warnings }`.
-- `on` success returns `id`, `label`, `pid`, `environmentId`, `sessionUrl`, `logPath`, and possibly `warnings`.
+- `on` success returns `id`, `label`, `pid`, `environmentId`, `sessionUrl`, `logPath` and `warnings` (always present, may be empty).
 - `off <id>` returns `{ id, wasRunning }`. `off --all` returns `{ stopped, failed }`.
 - `status` returns a list of rows with `id`, `state`, `pid`, `sessionUrl` and more.
 
-If `on` is called for a repo that is already running, it returns ok without restarting it. Read `data.state` in that case: the server may be crash-looping.
+If `on` is called for a repo that is already running, it returns ok without restarting it, and the data is a status row (`id`, `state`, `pid`, `since`, `runs`, ...) instead of the fresh-start fields above. Read `data.state` in that case: the server may be crash-looping.
 
 ## Usage with Claude Duet
 
@@ -86,7 +86,7 @@ Never run this session with bypassPermissions.
 
 ## Security model
 
-- Input is a repo id only: never a path, never extra flags. The id must match a scanned repo.
+- Input is a repo id only: never a path, never extra flags. For `on` and `status`, the id must match a scanned repo. `off <id>` first matches managed servers by their saved id, so it can stop a repo whose folder was moved or deleted.
 - The repo's real path (symlinks resolved) must sit inside a configured root.
 - Child processes are started with a fixed argument list and no shell.
 - No network listener and no port are opened.
@@ -96,23 +96,23 @@ Never run this session with bypassPermissions.
 
 States shown by `list` and `status`:
 
-| State           | Meaning                                                             |
-| --------------- | ------------------------------------------------------------------- |
-| `on`            | Loaded and connected                                                |
-| `starting`      | Loaded, not connected yet                                           |
-| `crash-looping` | Loaded, but restarting repeatedly (3 or more restarts in 5 minutes) |
-| `off`           | Not loaded                                                          |
+| State           | Meaning                                                                                                      |
+| --------------- | ------------------------------------------------------------------------------------------------------------ |
+| `on`            | Loaded and connected                                                                                         |
+| `starting`      | Loaded, not connected yet                                                                                    |
+| `crash-looping` | Loaded, but restarting repeatedly (3 or more `Serving` log lines in 5 minutes, none followed by `Connected`) |
+| `off`           | Not loaded                                                                                                   |
 
 - **Reboot or login:** everything is off. Nothing starts by itself.
-- **Crash:** launchd restarts the server after about 30 s and it reattaches the same session (observed in testing).
+- **Crash:** launchd restarts the server after about 30 s and it reattaches the same session (observed in the design spike, see `docs/superpowers/specs/2026-12-15-duet-reach-design.md` section 3).
 - **Start timeout:** if the server does not connect within 45 s, `on` stops it, removes it and prints the last log lines.
-- **Cap:** at most 5 servers run at once (configurable). At the cap, `on` fails and lists what is running. It never stops anything for you.
+- **Cap:** at most 5 servers run at once (configurable). At the cap, `on` fails and lists what is running by internal launchd label (`dev.duetreach.<slug>.<hash>`), not repo id. It never stops anything for you.
 - **Worktrees:** can be turned on and are marked in `list`. Each needs its own trust prompt.
 - Logs: `~/.local/state/duet-reach/logs/`, one file per repo, rotated on each `on`.
 
 ## Limits
 
-- macOS only. You must be logged in at the Mac (a locked screen is fine).
+- macOS only. You must be logged in at the Mac (launchd `gui` domain); behaviour with a locked screen is untested.
 - A network loss of about 10 minutes is untested. Claude's docs say the server gives up and exits after that.
 
 ## Prior art
