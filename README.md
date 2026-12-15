@@ -147,8 +147,8 @@ server may be crash-looping.
 
 ## Usage with Claude Duet
 
-1. Keep one always-on "entry-point session" on the Mac, started in a dedicated folder (see next
-   section).
+1. Keep one always-on "entry-point session" on the Mac, in a dedicated folder (see
+   [What has to keep running](#what-has-to-keep-running)).
 2. From Duet, message that session, for example:
    - "List my repos."
    - "Turn on my-repo."
@@ -158,10 +158,28 @@ server may be crash-looping.
 4. Open the new session in that repo from Duet. You can close it and open new ones while the
    server is on. When finished, ask the entry-point session to turn it off.
 
+### What has to keep running
+
+| Part                    | Keep it running?                | Notes                                                                                                                                                                                    |
+| ----------------------- | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `duet-reach` itself     | No                              | Each command runs for a few seconds and exits. Nothing of its own runs in the background.                                                                                                |
+| Repo servers            | No terminal needed              | launchd runs them, independent of any window, and restarts them after a crash. After a reboot they are all off.                                                                          |
+| The entry-point session | **Yes, in one terminal window** | Without it Duet has nobody to ask to turn a repo on. Closing the window, logging out or rebooting stops it; start it again afterwards.                                                   |
+| The Mac                 | Awake and logged in             | Claude Code's own help: "Keep this computer awake and this command running, or the session stops." Remote Control reconnects after sleep, but nothing is reachable while the Mac sleeps. |
+
+To start the entry-point session, open a terminal in its dedicated folder and run:
+
+```sh
+cd ~/duet-entry                       # a folder with only the .claude/settings.json below
+claude remote-control --name duet-entry
+```
+
+Leave that window open. The folder needs the one-time trust prompt like any repo.
+
 ### Locking down the entry-point session
 
-The entry-point session needs a shell, so what it is allowed to run is the real security boundary.
-Start it in a dedicated folder whose `.claude/settings.json` allows only these commands:
+Start the entry-point session in a dedicated folder whose `.claude/settings.json` allows only these
+commands:
 
 ```json
 {
@@ -179,8 +197,23 @@ Start it in a dedicated folder whose `.claude/settings.json` allows only these c
 
 Never run this session with bypassPermissions.
 
-`duet-reach` has its own guards (below), but they only constrain the CLI. They do not limit a
-session that has a general shell, so the allow-list is what actually protects you.
+This allow-list keeps the session from doing other things **by mistake**. It is **not** a security
+boundary against someone who controls your claude.ai account:
+
+- From the app, the account holder can switch a Remote Control session's permission mode and
+  approve any request it forwards
+  ([permission modes](https://code.claude.com/docs/en/permission-modes),
+  [Remote Control](https://code.claude.com/docs/en/remote-control)).
+- Threads started from a claude.ai project on this Mac may run in auto mode
+  ([projects](https://code.claude.com/docs/en/claude-projects)).
+- Your global Claude Code hooks, plugins, MCP servers and allow rules load into this session too.
+- `duet-reach on` can open a full session in any trusted repo under your roots. That is the point of
+  the tool, and it means anyone who can message the entry-point session can work in those repos.
+
+So the real protection is your claude.ai account: use two-factor authentication, and if your
+account offers Remote Control's trusted-devices setting, turn it on (see the
+[Remote Control docs](https://code.claude.com/docs/en/remote-control)). `duet-reach`'s own guards
+(below) only constrain the CLI.
 
 ## Security model
 
