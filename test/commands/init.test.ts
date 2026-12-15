@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { main } from '../../src/cli.js';
 import { runInit } from '../../src/commands/init.js';
 import type { InitOptions } from '../../src/commands/init.js';
+import type { Config } from '../../src/config.js';
 import { createFixture } from './fixture.js';
 import type { Fixture } from './fixture.js';
 
@@ -24,7 +25,7 @@ async function binDir(name: string, ...binaries: string[]): Promise<string> {
 
 const init = (opts: Partial<InitOptions> = {}) =>
   runInit({ roots: ['/r'], env, isTTY: false, ...opts });
-const savedPath = async () => JSON.parse(await readFile(configFile, 'utf8')) as Record<string, any>;
+const readSavedConfig = async () => JSON.parse(await readFile(configFile, 'utf8')) as Config;
 
 beforeEach(async () => {
   f = await createFixture();
@@ -43,7 +44,7 @@ describe('init', () => {
   test('flags-only init writes config with defaults', async () => {
     const result = await init({ roots: ['~/code', '/r/'] });
     expect(result.ok).toBe(true);
-    expect(await savedPath()).toMatchObject({
+    expect(await readSavedConfig()).toMatchObject({
       roots: [join(homedir(), 'code'), '/r'],
       depth: 3,
       cap: 5,
@@ -55,7 +56,7 @@ describe('init', () => {
 
   test('--depth overrides the default', async () => {
     await init({ depth: 5 });
-    expect(await savedPath()).toMatchObject({ depth: 5 });
+    expect(await readSavedConfig()).toMatchObject({ depth: 5 });
   });
 
   test('no roots and no TTY fails asking for --root', async () => {
@@ -66,7 +67,7 @@ describe('init', () => {
   test('no roots on a TTY asks, comma-separated', async () => {
     const result = await init({ roots: [], isTTY: true, ask: async () => '/a, /b ,' });
     expect(result.ok).toBe(true);
-    expect((await savedPath()).roots).toEqual(['/a', '/b']);
+    expect((await readSavedConfig()).roots).toEqual(['/a', '/b']);
   });
 
   test('an empty answer on a TTY fails', async () => {
@@ -78,31 +79,43 @@ describe('init', () => {
     await init({ roots: ['/first'] });
     const result = await init({ roots: ['/second'] });
     expect(result).toMatchObject({ ok: false, data: { error: expect.stringContaining('--yes') } });
-    expect((await savedPath()).roots).toEqual(['/first']);
+    expect((await readSavedConfig()).roots).toEqual(['/first']);
   });
 
   test('existing config with --yes is overwritten', async () => {
     await init({ roots: ['/first'] });
     expect((await init({ roots: ['/second'], yes: true })).ok).toBe(true);
-    expect((await savedPath()).roots).toEqual(['/second']);
+    expect((await readSavedConfig()).roots).toEqual(['/second']);
   });
 
   test('PATH starts with the claude dir and has no duplicates', async () => {
     await init();
-    const dirs = (await savedPath()).env.PATH.split(':') as string[];
-    expect(dirs[0]).toBe(join(f.tmp, 'claude-bin'));
-    expect(dirs[1]).toBe(join(f.tmp, 'node-bin'));
-    expect(new Set(dirs).size).toBe(dirs.length);
-    expect(dirs).toContain('/opt/homebrew/bin');
-    expect(dirs.at(-1)).toBe('/sbin');
+    const dirs = (await readSavedConfig()).env.PATH.split(':');
+    expect(dirs).toEqual([
+      join(f.tmp, 'claude-bin'),
+      join(f.tmp, 'node-bin'),
+      '/opt/homebrew/bin',
+      '/usr/local/bin',
+      '/usr/bin',
+      '/bin',
+      '/usr/sbin',
+      '/sbin',
+    ]);
   });
 
   test('a missing node just leaves its dir out', async () => {
     env.PATH = join(f.tmp, 'claude-bin');
     await init();
-    const dirs = (await savedPath()).env.PATH.split(':') as string[];
-    expect(dirs).toEqual([join(f.tmp, 'claude-bin'), ...dirs.slice(1)]);
-    expect(dirs).not.toContain(join(f.tmp, 'node-bin'));
+    const dirs = (await readSavedConfig()).env.PATH.split(':');
+    expect(dirs).toEqual([
+      join(f.tmp, 'claude-bin'),
+      '/opt/homebrew/bin',
+      '/usr/local/bin',
+      '/usr/bin',
+      '/bin',
+      '/usr/sbin',
+      '/sbin',
+    ]);
   });
 
   test('claudePath keeps the symlink', async () => {
@@ -112,7 +125,7 @@ describe('init', () => {
     await symlink(join(real, 'claude-real'), join(linkDir, 'claude'));
     env.PATH = linkDir;
     await init();
-    expect((await savedPath()).claudePath).toBe(join(linkDir, 'claude'));
+    expect((await readSavedConfig()).claudePath).toBe(join(linkDir, 'claude'));
   });
 
   test('claude not found fails and writes nothing', async () => {
@@ -130,15 +143,43 @@ describe('init', () => {
     expect(result.text).toContain('each repo');
   });
 
-  test('the CLI runs init without a loaded config', async () => {
-    const out: string[] = [];
-    const code = await main(
-      ['init', '--json'],
-      async () => Promise.reject(new Error('no ctx')),
-      (s) => out.push(s),
-    );
-    // No --root and stdin is not a TTY under vitest.
-    expect(code).toBe(1);
-    expect(JSON.parse(out[0] ?? '')).toMatchObject({ error: expect.stringContaining('--root') });
+  test('HOME unset fails with a clear error', async () => {
+    delete env.HOME;
+    const result = await init();
+    expect(result).toMatchObject({ ok: false, data: { error: expect.stringContaining('HOME') } });
+  });
+
+  describe('through the CLI', () => {
+    const run = async (argv: string[], isTTY = false) => {
+      const out: string[] = [];
+      const code = await main(
+        argv,
+        () => Promise.reject(new Error('no ctx')),
+        (s) => out.push(s),
+        {
+          env,
+          isTTY,
+        },
+      );
+      return { code, json: JSON.parse(out[0] ?? '') as unknown };
+    };
+
+    test('runs init without a loaded config', async () => {
+      const { code, json } = await run(['init', '--root', '/r', '--json']);
+      expect(code).toBe(0);
+      expect(json).toMatchObject({ configPath: configFile });
+    });
+
+    test('without --root and without a TTY asks for --root', async () => {
+      const { code, json } = await run(['init', '--json']);
+      expect(code).toBe(1);
+      expect(json).toMatchObject({ error: expect.stringContaining('--root') });
+    });
+
+    test.each(['0', 'abc', '-1'])('rejects --depth %s', async (depth) => {
+      const { code, json } = await run(['init', '--root', '/r', '--depth', depth, '--json']);
+      expect(code).toBe(1);
+      expect(json).toMatchObject({ error: expect.stringContaining('--depth') });
+    });
   });
 });

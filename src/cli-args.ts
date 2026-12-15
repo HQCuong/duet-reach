@@ -27,7 +27,9 @@ const GLOBAL_FLAGS = new Set(['json', 'help']);
 
 function parseDepth(value: string | undefined): number | undefined {
   if (value === undefined) return undefined;
-  if (!/^\d+$/.test(value)) throw new UsageError(`--depth must be a whole number, got "${value}".`);
+  if (!/^\d+$/.test(value) || Number(value) < 1) {
+    throw new UsageError(`--depth must be a positive whole number, got "${value}".`);
+  }
   return Number(value);
 }
 

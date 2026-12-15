@@ -2,7 +2,13 @@ import { access } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { askLine } from '../ask.js';
 import { defaultConfig, saveConfig } from '../config.js';
-import { ClaudeNotFoundError, ConfigExistsError, DuetReachError, NoRootsError } from '../errors.js';
+import {
+  ClaudeNotFoundError,
+  ConfigExistsError,
+  DuetReachError,
+  HomeMissingError,
+  NoRootsError,
+} from '../errors.js';
 import { configPath, expandHome } from '../paths.js';
 import { which } from '../which.js';
 import { failed, messageOf } from './context.js';
@@ -57,6 +63,8 @@ async function chooseRoots(opts: InitOptions): Promise<string[]> {
 }
 
 async function initialise(opts: InitOptions): Promise<Result> {
+  const home = opts.env.HOME;
+  if (!home) throw new HomeMissingError();
   const path = configPath(opts.env);
   if (!opts.yes && (await exists(path))) throw new ConfigExistsError(path);
   const claudePath = await which('claude', opts.env.PATH);
@@ -66,7 +74,7 @@ async function initialise(opts: InitOptions): Promise<Result> {
   const cfg = defaultConfig({
     roots,
     claudePath,
-    env: { PATH: serverPath(claudePath, nodePath), HOME: opts.env.HOME ?? '' },
+    env: { PATH: serverPath(claudePath, nodePath), HOME: home },
     ...(opts.depth === undefined ? {} : { depth: opts.depth }),
   });
   await saveConfig(cfg, path);

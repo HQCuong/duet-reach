@@ -67,3 +67,9 @@ export class ConfigExistsError extends DuetReachError {
     super(`Config already exists at ${path}. Pass --yes to overwrite it.`);
   }
 }
+
+export class HomeMissingError extends DuetReachError {
+  constructor() {
+    super('HOME is not set, so the server environment cannot be configured.');
+  }
+}

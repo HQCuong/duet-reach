@@ -48,7 +48,12 @@ interface CtxCommandDef extends CommandBase {
 
 // Runs before any config exists, so it must not build a Ctx.
 interface StandaloneCommandDef extends CommandBase {
-  standalone: (args: CliArgs) => Promise<Result>;
+  standalone: (args: CliArgs, io: Io) => Promise<Result>;
+}
+
+interface Io {
+  env: NodeJS.ProcessEnv;
+  isTTY: boolean;
 }
 
 type CommandDef = CtxCommandDef | StandaloneCommandDef;
@@ -88,12 +93,12 @@ const COMMANDS: Record<string, CommandDef> = {
     flags: ['root', 'depth', 'yes'],
     minArgs: 0,
     maxArgs: 0,
-    standalone: ({ roots, depth, yes }) =>
-      runInit({ roots, depth, yes, env: process.env, isTTY: process.stdin.isTTY === true }),
+    standalone: ({ roots, depth, yes }, { env, isTTY }) =>
+      runInit({ roots, depth, yes, env, isTTY }),
   },
 };
 
-function commandFor(args: CliArgs): Execution {
+function commandFor(args: CliArgs, io: Io): Execution {
   const def = args.command === undefined ? undefined : COMMANDS[args.command];
   if (!def) {
     throw new UsageError(args.command ? `Unknown command: ${args.command}\n\n${USAGE}` : USAGE);
@@ -105,7 +110,7 @@ function commandFor(args: CliArgs): Execution {
   if (count > def.maxArgs) {
     throw new UsageError(`Unexpected argument: ${args.positionals[def.maxArgs]}`);
   }
-  if ('standalone' in def) return () => def.standalone(args);
+  if ('standalone' in def) return () => def.standalone(args, io);
   const command = def.build(args);
   return async (buildCtx) => command(await buildCtx());
 }
@@ -132,18 +137,19 @@ function failureOf(error: unknown): Result {
   return failed(`Unexpected error: ${messageOf(error)}`);
 }
 
-async function execute(argv: string[], buildCtx: () => Promise<Ctx>): Promise<Result> {
+async function execute(argv: string[], buildCtx: () => Promise<Ctx>, io: Io): Promise<Result> {
   const args = parseCli(argv);
   if (args.help) return { ok: true, data: { usage: USAGE }, text: USAGE };
-  return commandFor(args)(buildCtx);
+  return commandFor(args, io)(buildCtx);
 }
 
 export async function main(
   argv: string[],
   buildCtx: () => Promise<Ctx> = realCtx,
   print: (line: string) => void = (line) => console.log(line),
+  io: Io = { env: process.env, isTTY: process.stdin.isTTY === true },
 ): Promise<number> {
-  const result = await execute(argv, buildCtx).catch(failureOf);
+  const result = await execute(argv, buildCtx, io).catch(failureOf);
   // A parse failure still honours --json, so agents always get JSON when they ask for it.
   print(argv.includes('--json') ? JSON.stringify(result.data) : result.text);
   return result.ok ? 0 : 1;
