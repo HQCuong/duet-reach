@@ -1,11 +1,12 @@
 import { chmod, mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises';
+import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { assertInsideRoots, scanRoots } from '../src/discover.js';
 import { AmbiguousRepoError, OutsideRootsError, UnknownRepoError } from '../src/errors.js';
 import { resolveId } from '../src/repo-id.js';
-import type { Repo } from '../src/discover.js';
+import type { Repo } from '../src/repo-id.js';
 
 let tmp: string;
 let root: string;
@@ -78,6 +79,48 @@ describe('scanRoots', () => {
     expect(repos[0]!.root).toBe(root);
   });
 
+  test('a root that is itself a repo is listed once and not walked into', async () => {
+    await gitDir(join(root, 'app'));
+    const app = join(root, 'app');
+    await gitFile(join(app, 'src/sdk'), 'gitdir: ../.git/modules/sdk');
+    const { repos } = await scanRoots([app], 3);
+    expect(repos.map((r) => r.id)).toEqual(['app']);
+    expect(repos[0]).toMatchObject({ path: app, root: app });
+  });
+
+  test('repo root inside an outer root does not leak submodules', async () => {
+    const app = join(root, 'team/app');
+    await gitDir(app);
+    await gitFile(join(app, 'src/sdk'), 'gitdir: ../.git/modules/sdk');
+    const { repos } = await scanRoots([root, app], 3);
+    expect(repos.map((r) => r.path).sort()).toEqual([app]);
+  });
+
+  test('symlinked directories are not followed', async () => {
+    const outside = join(tmp, 'outside/repo');
+    await gitDir(outside);
+    await symlink(join(tmp, 'outside'), join(root, 'link'));
+    expect((await scanRoots([root], 3)).repos).toEqual([]);
+  });
+
+  test('a .git that is a FIFO does not hang and counts as a plain repo', async () => {
+    const dir = join(root, 'weird');
+    await mkdir(dir);
+    try {
+      execFileSync('mkfifo', [join(dir, '.git')]);
+    } catch {
+      return;
+    }
+    const { repos } = await scanRoots([root], 3);
+    expect(repos.map((r) => [r.id, r.worktree])).toEqual([[`${base}/weird`, false]]);
+  });
+
+  test('repos are sorted by id', async () => {
+    await gitDir(join(root, 'z'));
+    await gitDir(join(root, 'a'));
+    expect((await scanRoots([root], 3)).repos.map((r) => r.id)).toEqual([`${base}/a`, `${base}/z`]);
+  });
+
   test('missing root reported, not thrown', async () => {
     expect((await scanRoots([root, '/nope'], 3)).missingRoots).toEqual(['/nope']);
   });
@@ -91,6 +134,14 @@ describe('resolveId', () => {
   test('full id and unique suffix resolve', () => {
     expect(resolveId('acme/shop/api', repos).id).toBe('acme/shop/api');
     expect(resolveId('shop-portal', repos).id).toBe('acme/shop/shop-portal');
+  });
+
+  test('duplicate exact ids are ambiguous', () => {
+    const dupes = [
+      { ...repo('work/app'), path: '/a/work/app' },
+      { ...repo('work/app'), path: '/b/work/app' },
+    ];
+    expect(() => resolveId('work/app', dupes)).toThrow(AmbiguousRepoError);
   });
 
   test('suffix must align on a slash boundary', () => {
@@ -121,5 +172,20 @@ describe('assertInsideRoots', () => {
     await expect(assertInsideRoots(join(root, 'team/link'), [root])).rejects.toThrow(
       OutsideRootsError,
     );
+  });
+
+  test('accepts the root itself', async () => {
+    await expect(assertInsideRoots(root, [root])).resolves.toBeUndefined();
+  });
+
+  test('rejects a sibling that only shares the root name as a prefix', async () => {
+    const short = join(tmp, 'q');
+    await mkdir(short);
+    await gitDir(join(tmp, 'qq/x'));
+    await expect(assertInsideRoots(join(tmp, 'qq/x'), [short])).rejects.toThrow(OutsideRootsError);
+  });
+
+  test('rejects a nonexistent path', async () => {
+    await expect(assertInsideRoots(join(root, 'nope'), [root])).rejects.toThrow(OutsideRootsError);
   });
 });

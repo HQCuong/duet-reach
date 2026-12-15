@@ -1,18 +1,14 @@
-import { readdir, readFile, realpath, stat } from 'node:fs/promises';
+import { open, readdir, realpath, stat } from 'node:fs/promises';
 import { join, sep } from 'node:path';
 import { OutsideRootsError } from './errors.js';
 import { repoId } from './repo-id.js';
+import type { Repo } from './repo-id.js';
 
 export { resolveId } from './repo-id.js';
-
-export interface Repo {
-  id: string;
-  path: string;
-  root: string;
-  worktree: boolean;
-}
+export type { Repo } from './repo-id.js';
 
 const SKIPPED_DIRS = new Set(['node_modules']);
+const MARKER_READ_LIMIT = 4096;
 
 async function tryRealpath(path: string): Promise<string | undefined> {
   try {
@@ -22,12 +18,25 @@ async function tryRealpath(path: string): Promise<string | undefined> {
   }
 }
 
+async function readHead(file: string): Promise<string> {
+  const handle = await open(file, 'r');
+  try {
+    const buffer = Buffer.alloc(MARKER_READ_LIMIT);
+    const { bytesRead } = await handle.read(buffer, 0, MARKER_READ_LIMIT, 0);
+    return buffer.subarray(0, bytesRead).toString('utf8');
+  } finally {
+    await handle.close();
+  }
+}
+
+// A .git that is neither a directory nor a regular file (FIFO, device) is
+// still a repo marker but is never opened, so it cannot hang the scan.
 async function readMarker(dir: string): Promise<{ worktree: boolean } | undefined> {
   const marker = join(dir, '.git');
   try {
-    if ((await stat(marker)).isDirectory()) return { worktree: false };
-    const content = await readFile(marker, 'utf8');
-    return { worktree: /^gitdir:.*\/worktrees\//m.test(content) };
+    const info = await stat(marker);
+    if (!info.isFile()) return { worktree: false };
+    return { worktree: /^gitdir:.*\/worktrees\//m.test(await readHead(marker)) };
   } catch {
     return undefined;
   }
@@ -58,6 +67,12 @@ async function walk(root: string, dir: string, level: number, depth: number): Pr
   return found;
 }
 
+async function reposUnder(root: string, depth: number): Promise<Repo[]> {
+  const marker = await readMarker(root);
+  if (marker) return [{ id: repoId(root, root), path: root, root, worktree: marker.worktree }];
+  return walk(root, root, 1, depth);
+}
+
 export async function scanRoots(
   roots: string[],
   depth: number,
@@ -74,12 +89,13 @@ export async function scanRoots(
   const seen = new Set<string>();
   const repos: Repo[] = [];
   for (const root of new Set(resolved)) {
-    for (const repo of await walk(root, root, 1, depth)) {
+    for (const repo of await reposUnder(root, depth)) {
       if (seen.has(repo.path)) continue;
       seen.add(repo.path);
       repos.push(repo);
     }
   }
+  repos.sort((a, b) => a.id.localeCompare(b.id));
   return { repos, missingRoots };
 }
 
