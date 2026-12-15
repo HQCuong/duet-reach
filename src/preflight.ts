@@ -6,7 +6,7 @@ import type { ServiceStore } from './managed-services.js';
 import { isExecutableFile } from './which.js';
 
 export interface Check {
-  name: 'config' | 'claude' | 'trust' | 'cap' | 'platform' | 'roots';
+  name: 'config' | 'claude' | 'trust' | 'trust-all' | 'cap' | 'platform' | 'roots';
   ok: boolean;
   warn?: boolean;
   message: string;
@@ -40,11 +40,7 @@ export async function readTrust(
   }
 }
 
-export async function checkTrust(
-  repoPath: string,
-  claudeJsonPath: string = join(homedir(), '.claude.json'),
-): Promise<Check> {
-  const result = (await readTrust(claudeJsonPath))(repoPath);
+export function trustCheck(result: TrustLookup, repoPath: string): Check {
   if (result === 'trusted') return { name: 'trust', ok: true, message: 'Trust prompt accepted.' };
   if (result === 'untrusted') {
     return {
@@ -53,12 +49,14 @@ export async function checkTrust(
       message: `Run \`claude\` once in ${repoPath} and accept the trust prompt.`,
     };
   }
-  return {
-    name: 'trust',
-    ok: true,
-    warn: true,
-    message: TRUST_UNKNOWN_MESSAGE,
-  };
+  return { name: 'trust', ok: true, warn: true, message: TRUST_UNKNOWN_MESSAGE };
+}
+
+export async function checkTrust(
+  repoPath: string,
+  claudeJsonPath: string = join(homedir(), '.claude.json'),
+): Promise<Check> {
+  return trustCheck((await readTrust(claudeJsonPath))(repoPath), repoPath);
 }
 
 export async function checkCap(store: ServiceStore, cap: number): Promise<Check> {

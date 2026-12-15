@@ -4,10 +4,10 @@ import {
   TRUST_UNKNOWN_MESSAGE,
   checkClaude,
   checkPlatform,
-  checkTrust,
+  trustCheck,
   readTrust,
 } from '../preflight.js';
-import type { Check } from '../preflight.js';
+import type { Check, TrustLookup } from '../preflight.js';
 import { managedServices } from '../managed-services.js';
 import { formatCheck } from './checks.js';
 import { failed } from './context.js';
@@ -23,11 +23,13 @@ async function rootsCheck(ctx: Ctx): Promise<Check> {
   return { name: 'roots', ok: false, message: `Missing roots: ${missingRoots.join(', ')}.` };
 }
 
-async function loadedTrustChecks(ctx: Ctx): Promise<Check[]> {
+type Trust = (repoPath: string) => TrustLookup;
+
+async function loadedTrustChecks(ctx: Ctx, trust: Trust): Promise<Check[]> {
   const checks: Check[] = [];
   for (const { label, sidecar } of await managedServices(ctx)) {
     if (!sidecar || !(await ctx.backend.status(label)).loaded) continue;
-    const check = await checkTrust(sidecar.path, ctx.claudeJsonPath);
+    const check = trustCheck(trust(sidecar.path), sidecar.path);
     checks.push({ ...check, message: `${sidecar.id}: ${check.message}` });
   }
   return checks;
@@ -35,20 +37,22 @@ async function loadedTrustChecks(ctx: Ctx): Promise<Check[]> {
 
 const LISTED_IDS = 10;
 
-async function allReposTrustCheck(ctx: Ctx): Promise<Check> {
+async function allReposTrustCheck(ctx: Ctx, trust: Trust): Promise<Check> {
   const { repos } = await scanRoots(ctx.cfg.roots, ctx.cfg.depth);
-  const trust = await readTrust(ctx.claudeJsonPath);
-  if (repos.some((repo) => trust(repo.path) === 'unknown')) {
-    return { name: 'trust', ok: true, warn: true, message: TRUST_UNKNOWN_MESSAGE };
+  if (trust(repos[0]?.path ?? '') === 'unknown') {
+    return { name: 'trust-all', ok: true, warn: true, message: TRUST_UNKNOWN_MESSAGE };
+  }
+  if (repos.length === 0) {
+    return { name: 'trust-all', ok: true, message: 'No repos found to check.' };
   }
   const missing = repos.filter((repo) => trust(repo.path) === 'untrusted').map((repo) => repo.id);
   if (missing.length === 0) {
-    return { name: 'trust', ok: true, message: `All ${repos.length} repos are trusted.` };
+    return { name: 'trust-all', ok: true, message: `All ${repos.length} repos are trusted.` };
   }
   const shown = missing.slice(0, LISTED_IDS).join(', ');
   const more = missing.length > LISTED_IDS ? ` and ${missing.length - LISTED_IDS} more` : '';
   return {
-    name: 'trust',
+    name: 'trust-all',
     ok: true,
     warn: true,
     message: `${missing.length} of ${repos.length} repos still need the trust prompt: ${shown}${more} (run \`claude\` once in each)`,
@@ -63,13 +67,14 @@ function report(checks: Check[]): Result {
 }
 
 export async function runDoctor(ctx: Ctx, _args: DoctorArgs): Promise<Result> {
+  const trust = await readTrust(ctx.claudeJsonPath);
   return report([
     { name: 'config', ok: true, message: 'Config loaded.' },
     await rootsCheck(ctx),
     await checkClaude(ctx.cfg.claudePath),
     checkPlatform(ctx.platform),
-    ...(await loadedTrustChecks(ctx)),
-    await allReposTrustCheck(ctx),
+    ...(await loadedTrustChecks(ctx, trust)),
+    await allReposTrustCheck(ctx, trust),
   ]);
 }
 
