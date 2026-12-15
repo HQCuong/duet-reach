@@ -1,4 +1,4 @@
-import { chmod, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
@@ -39,6 +39,12 @@ describe('checkClaude', () => {
     await writeFile(bin, 'x');
     await chmod(bin, 0o644);
     expect(await checkClaude(bin)).toMatchObject({ name: 'claude', ok: false });
+  });
+
+  test('fails for a directory', async () => {
+    const dir = join(tmp, 'claude');
+    await mkdir(dir);
+    expect(await checkClaude(dir)).toMatchObject({ name: 'claude', ok: false });
   });
 
   test('fails for a missing file', async () => {

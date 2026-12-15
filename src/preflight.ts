@@ -1,9 +1,9 @@
-import { access, readFile } from 'node:fs/promises';
-import { constants } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { managedServices, serviceId } from './managed-services.js';
 import type { ServiceStore } from './managed-services.js';
+import { isExecutableFile } from './which.js';
 
 export interface Check {
   name: 'config' | 'claude' | 'trust' | 'cap' | 'platform' | 'roots';
@@ -13,12 +13,10 @@ export interface Check {
 }
 
 export async function checkClaude(path: string): Promise<Check> {
-  try {
-    await access(path, constants.X_OK);
+  if (await isExecutableFile(path)) {
     return { name: 'claude', ok: true, message: `claude found at ${path}` };
-  } catch {
-    return { name: 'claude', ok: false, message: `claude is not executable at ${path}` };
   }
+  return { name: 'claude', ok: false, message: `claude is not executable at ${path}` };
 }
 
 type TrustLookup = 'trusted' | 'untrusted' | 'unknown';
