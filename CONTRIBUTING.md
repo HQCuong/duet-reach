@@ -107,8 +107,23 @@ Then:
 
 ## Releasing
 
-Releases are published to npm by the maintainer. `npm publish` runs the build, tests and lint
-first (`prepublishOnly`).
+Releases are published by [`release.yml`](.github/workflows/release.yml) when a version tag is
+pushed. npm access uses Trusted Publishing, so no token is stored.
+
+1. Move the entries under `## [Unreleased]` in [CHANGELOG.md](./CHANGELOG.md) to a new
+   `## [x.y.z] - YYYY-MM-DD` section. Those lines become the GitHub Release notes; a release with
+   none fails.
+2. Set `version` in `package.json` to `x.y.z` (`npm version x.y.z --no-git-tag-version`), commit,
+   and get it onto `main`.
+3. Tag that commit on `main` and push the tag: `git tag vx.y.z && git push origin vx.y.z`.
+
+The workflow refuses a tag that is not on `main` or does not match `package.json`, runs the same
+checks as CI, publishes to npm and creates the GitHub Release. A version with a hyphen
+(`0.2.0-beta.1`) is published under the `next` tag and marked as a pre-release.
+
+Every pull request and push to `main` runs [`ci.yml`](.github/workflows/ci.yml) on macOS: lint,
+type-check, tests, build, a check of what the package ships, and a run of the built CLI on Node
+18.3, 20 and 22.
 
 ## Security
 

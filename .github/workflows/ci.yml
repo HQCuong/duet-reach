@@ -1,0 +1,88 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    name: Lint, type-check, test, build
+    # duet-reach only runs on macOS, and some tests use macOS tools (plutil).
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      # tsc --noEmit and prettier --check, without autofix.
+      - name: Lint and type-check
+        run: npm run lint
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+      # What `npm publish` would ship: the CLI entry must be in the tarball.
+      - name: Check the packed package
+        run: |
+          npm pack --dry-run --json > pack.json
+          node -e "const [p]=require('./pack.json'); const f=p.files.map(x=>x.path); for (const need of ['dist/cli.js','README.md','LICENSE']) if (!f.includes(need)) { console.error('missing from package: '+need); process.exit(1) }"
+
+      - name: Upload build
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: dist
+          if-no-files-found: error
+
+  oldest-node:
+    name: Runs on Node ${{ matrix.node }}
+    needs: ci
+    runs-on: macos-latest
+    strategy:
+      matrix:
+        # package.json promises Node >= 18.3 (util.parseArgs); the dev tools need a newer
+        # Node, so this job only runs the built CLI, not the test suite.
+        node: ['18.3', '20', '22']
+    steps:
+      - name: Download build
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+
+      # A stand-in `claude` on PATH lets init and list run end to end; nothing touches launchd.
+      - name: Run the CLI
+        env:
+          XDG_CONFIG_HOME: ${{ runner.temp }}/cfg
+          XDG_STATE_HOME: ${{ runner.temp }}/state
+        run: |
+          echo '{"type":"module"}' > package.json
+          mkdir -p "$RUNNER_TEMP/bin" "$RUNNER_TEMP/roots/team/app/.git"
+          printf '#!/bin/sh\nexit 0\n' > "$RUNNER_TEMP/bin/claude"
+          chmod +x "$RUNNER_TEMP/bin/claude"
+          export PATH="$RUNNER_TEMP/bin:$PATH"
+          node dist/cli.js --help
+          node dist/cli.js init --root "$RUNNER_TEMP/roots" --json
+          node dist/cli.js list --json | tee list.json
+          node -e "const r=require('./list.json').repos; if (r.length!==1 || r[0].id!=='roots/team/app') process.exit(1)"

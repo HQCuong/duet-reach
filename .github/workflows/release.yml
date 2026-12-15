@@ -1,0 +1,164 @@
+name: Release
+
+# Publishes duet-reach to npm and creates a GitHub Release when a version tag is pushed.
+# To cut a release: move the `## [Unreleased]` entries in CHANGELOG.md under a new
+# `## [x.y.z] - YYYY-MM-DD` heading, bump `version` in package.json, commit to main, then
+# push the tag `vx.y.z`. See "Releasing" in CONTRIBUTING.md.
+#
+# npm auth uses Trusted Publishing (OIDC): no token is stored. The package must list this
+# repo + `release.yml` as its trusted publisher on npmjs.com.
+#
+# Two jobs: `build` installs dependencies, checks and packs the tarball with no write access;
+# `publish` never installs dependencies and is the only job that can mint an OIDC token or
+# write to the repo.
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build ${{ github.ref_name }}
+    runs-on: macos-latest
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      prerelease: ${{ steps.meta.outputs.prerelease }}
+      node-version: ${{ steps.meta.outputs.node-version }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Full history, so the next step can tell whether the tagged commit is on main.
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Only a commit that reached main is published: a tag on a side branch fails here.
+      - name: Verify the tagged commit is on main
+        run: |
+          git fetch --no-tags origin main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" FETCH_HEAD; then
+            echo "::error::$GITHUB_REF_NAME points at $GITHUB_SHA, which is not on main. Merge it into main first, then tag the commit on main."
+            exit 1
+          fi
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Verify tag matches package.json
+        id: meta
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          if [ "v$VERSION" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match package.json version $VERSION"
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "node-version=$(cat .nvmrc)" >> "$GITHUB_OUTPUT"
+          case "$VERSION" in
+            *-*) echo "prerelease=true" >> "$GITHUB_OUTPUT" ;;
+            *) echo "prerelease=false" >> "$GITHUB_OUTPUT" ;;
+          esac
+
+      # The `## [x.y.z]` section of CHANGELOG.md becomes the GitHub Release notes. A release
+      # with no notes fails here, so nothing ships undocumented.
+      - name: Extract release notes from CHANGELOG.md
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          awk -v v="$VERSION" '
+            index($0, "## [" v "]") == 1 { on = 1; next }
+            on && /^## \[/ { exit }
+            on { print }
+          ' CHANGELOG.md > notes.md
+          if ! grep -q '[^[:space:]]' notes.md; then
+            echo "::error::CHANGELOG.md has no notes under ## [$VERSION]"
+            exit 1
+          fi
+
+      # Same checks as `prepublishOnly`, which does not run when publishing a tarball.
+      - name: Lint, test and build
+        run: |
+          npm run lint
+          npm test
+          npm run build
+
+      - name: Pack
+        run: |
+          npm pack
+          mv duet-reach-*.tgz package.tgz
+
+      - name: Upload tarball and release notes
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: |
+            package.tgz
+            notes.md
+          if-no-files-found: error
+
+  publish:
+    name: Publish ${{ github.ref_name }}
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # create the GitHub Release
+      id-token: write # npm Trusted Publishing (OIDC) + provenance
+    env:
+      VERSION: ${{ needs.build.outputs.version }}
+      PRERELEASE: ${{ needs.build.outputs.prerelease }}
+    steps:
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ needs.build.outputs.node-version }}
+          registry-url: https://registry.npmjs.org
+
+      - name: Check npm supports Trusted Publishing
+        run: |
+          # Trusted Publishing needs npm >= 11.5.1.
+          npm --version
+          node -e "const [a,b,c]=process.argv[1].split('.').map(Number); process.exit(a>11||(a===11&&(b>5||(b===5&&c>=1)))?0:1)" "$(npm --version)" \
+            || npm install -g npm@^11.5.1
+
+      - name: Download tarball and release notes
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+
+      - name: Publish to npm
+        run: |
+          if npm view "duet-reach@$VERSION" version >/dev/null 2>&1; then
+            echo "duet-reach@$VERSION is already on npm, skipping publish (re-run)."
+            exit 0
+          fi
+          if [ "$PRERELEASE" = "true" ]; then
+            npm publish package.tgz --access public --tag next
+          else
+            npm publish package.tgz --access public
+          fi
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $GITHUB_REF_NAME already exists, skipping."
+            exit 0
+          fi
+          FLAGS=""
+          if [ "$PRERELEASE" = "true" ]; then FLAGS="--prerelease"; fi
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --notes-file notes.md --verify-tag $FLAGS
