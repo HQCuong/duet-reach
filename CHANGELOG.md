@@ -7,6 +7,8 @@ releases may include breaking changes, which are always called out below.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-16
+
 ### Added
 
 - `on`, `status` and `off` take a GitHub link to the repo, a PR or an issue, or a git remote
