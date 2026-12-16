@@ -10,7 +10,7 @@ async function hasRemote(repo: Repo, key: string): Promise<boolean> {
 // Only main checkouts match: worktrees share their remote, so a worktree is picked by its id.
 export async function findByLink(link: string, repos: Repo[]): Promise<Repo> {
   const key = repoKey(link);
-  if (!key) throw new NoRemoteMatchError(link);
+  if (!key) throw new NoRemoteMatchError();
   const matches: Repo[] = [];
   for (const repo of repos) {
     if (!repo.worktree && (await hasRemote(repo, key))) matches.push(repo);

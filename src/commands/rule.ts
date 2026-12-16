@@ -13,7 +13,7 @@ function ruleText(entry: string): string {
     'When a task needs code on my Mac (update a PR, fix an issue, any change in a repo), never use "create session" directly. Instead:',
     `1. Ask the "${entry}" session to run \`duet-reach on <link> --json\`, where <link> is the GitHub link of the PR, issue or repo (a repo id from \`duet-reach list\` also works). If no repo or several repos match, show me the error and ask which one.`,
     '2. Use the session from its sessionUrl (reuse it if alreadyRunning) and send it the task with the link.',
-    `3. When the task is done and I confirm, ask ${entry} to run \`duet-reach off <id>\`, with the id from step 1.`,
+    `3. When the task is done and I confirm, ask "${entry}" to run \`duet-reach off <id>\`, with the id from step 1.`,
   ].join('\n');
 }
 

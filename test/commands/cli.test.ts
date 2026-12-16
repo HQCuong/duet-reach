@@ -130,9 +130,14 @@ describe('cli', () => {
   test('rule prints the Duet rule for the default entry session', async () => {
     const buildCtx = vi.fn(async () => f.ctx());
     expect(await main(['rule'], buildCtx, print)).toBe(0);
-    const text = out.join('\n');
-    expect(text).toContain('Ask the "duet-entry" session to run `duet-reach on <link> --json`');
-    expect(text).toContain('duet-reach off <id>');
+    expect(out.join('\n')).toBe(
+      [
+        'When a task needs code on my Mac (update a PR, fix an issue, any change in a repo), never use "create session" directly. Instead:',
+        '1. Ask the "duet-entry" session to run `duet-reach on <link> --json`, where <link> is the GitHub link of the PR, issue or repo (a repo id from `duet-reach list` also works). If no repo or several repos match, show me the error and ask which one.',
+        '2. Use the session from its sessionUrl (reuse it if alreadyRunning) and send it the task with the link.',
+        '3. When the task is done and I confirm, ask "duet-entry" to run `duet-reach off <id>`, with the id from step 1.',
+      ].join('\n'),
+    );
     expect(buildCtx).not.toHaveBeenCalled();
   });
 

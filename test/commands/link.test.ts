@@ -6,6 +6,8 @@ import { findRepo } from '../../src/commands/find-repo.js';
 import { runOff } from '../../src/commands/off.js';
 import { runOn } from '../../src/commands/on.js';
 import { runStatus } from '../../src/commands/status.js';
+import type { Repo } from '../../src/discover.js';
+import { findByLink } from '../../src/repo-link.js';
 import { createFixture } from './fixture.js';
 import type { Fixture } from './fixture.js';
 
@@ -53,9 +55,14 @@ describe('repo links', () => {
     expect((await findRepo(f.ctx(), 'git@github.com:me/web-fork.git')).id).toBe('root/x/web');
   });
 
-  test('worktrees never match a link; the main checkout does', async () => {
-    await addWorktree('team/app-wt');
-    expect((await findRepo(f.ctx(), 'https://github.com/team/app')).id).toBe('root/team/app');
+  test('worktrees never match a link, even with a readable remote', async () => {
+    const worktree = join(f.tmp, 'wt');
+    await mkdir(join(worktree, '.git'), { recursive: true });
+    await setRemotes(worktree, { origin: 'https://github.com/team/app' });
+    const repos: Repo[] = [{ id: 'root/wt', path: worktree, root: f.root, worktree: true }];
+    await expect(findByLink('https://github.com/team/app', repos)).rejects.toThrow(
+      'No repo under your roots has github.com/team/app as a remote.',
+    );
   });
 
   test('no match names the repo and points to list', async () => {
@@ -75,7 +82,30 @@ describe('repo links', () => {
     const config = join(f.root, 'y/web/.git/config');
     await rm(config, { force: true });
     execFileSync('mkfifo', [config]);
-    expect((await findRepo(f.ctx(), 'https://github.com/team/app')).id).toBe('root/team/app');
+    expect((await findRepo(f.ctx(), 'https://github.com/org/web')).id).toBe('root/x/web');
+  });
+
+  test('an unparseable link never echoes what it was given', async () => {
+    await expect(findRepo(f.ctx(), 'https://user:secret@github.com/only')).rejects.toThrow(
+      'No repo under your roots has a remote matching that link.',
+    );
+    await expect(findRepo(f.ctx(), 'https://user:secret@github.com/only')).rejects.not.toThrow(
+      'secret',
+    );
+  });
+
+  test('an exact id that looks like a link is still an id', async () => {
+    const ghq = join(f.tmp, 'github.com');
+    await mkdir(join(ghq, 'o/r/.git'), { recursive: true });
+    const repo = await findRepo(f.ctx({ roots: [f.root, ghq] }), 'github.com/o/r');
+    expect(repo).toEqual({
+      id: 'github.com/o/r',
+      path: join(ghq, 'o/r'),
+      root: ghq,
+      worktree: false,
+    });
+    const off = await runOff(f.ctx({ roots: [f.root, ghq] }), { id: 'github.com/o/r' });
+    expect(off.data).toEqual({ id: 'github.com/o/r', wasRunning: false });
   });
 
   test('on, status and off accept a link', async () => {
@@ -87,5 +117,13 @@ describe('repo links', () => {
     expect(status.data).toMatchObject({ servers: [{ id: 'root/team/app', state: 'on' }] });
     const off = await runOff(f.ctx(), { id: link });
     expect(off.data).toEqual({ id: 'root/team/app', wasRunning: true });
+    const again = await runOff(f.ctx(), { id: link });
+    expect(again.data).toEqual({ id: 'root/team/app', wasRunning: false });
+  });
+
+  test('status with an unmatched link fails with the error', async () => {
+    await expect(runStatus(f.ctx(), { id: 'https://github.com/nobody/x' })).rejects.toThrow(
+      'No repo under your roots has github.com/nobody/x as a remote.',
+    );
   });
 });

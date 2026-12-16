@@ -1,8 +1,9 @@
-const LINK_PREFIXES = ['https://', 'http://', 'ssh://', 'git@', 'github.com/'];
+const LINK_PREFIXES = ['https://', 'http://', 'ssh://', 'git@', 'github.com/', 'www.github.com/'];
+const HOST_ALIASES: Record<string, string> = { 'ssh.github.com': 'github.com' };
 
 // scheme? user@? host :port? then ":" or "/" then owner/repo, ignoring anything after.
 const REPO_ADDRESS =
-  /^(?:[a-z+]+:\/\/)?(?:[^@/\s]+@)?([^/:\s]+)(?::\d+)?[:/]([^/\s]+)\/([^/\s#?]+)/i;
+  /^(?:[a-z+]+:\/\/)?(?:[^@/\s]+@)?([^/:\s]+)(?::\d+)?[:/]([^/\s@]+)\/([^/\s#?@]+)/i;
 
 export function isLink(query: string): boolean {
   const lower = query.toLowerCase();
@@ -16,5 +17,6 @@ export function repoKey(input: string): string | undefined {
   const [, host, owner, repo] = match as unknown as [string, string, string, string];
   const name = repo.replace(/\.git$/i, '');
   if (name === '') return undefined;
-  return `${host}/${owner}/${name}`.toLowerCase();
+  const bare = host.toLowerCase().replace(/^www\./, '');
+  return `${HOST_ALIASES[bare] ?? bare}/${owner}/${name}`.toLowerCase();
 }

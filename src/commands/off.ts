@@ -1,14 +1,15 @@
 import { labelFor } from '../backend/label.js';
 import { scanRoots } from '../discover.js';
+import type { Repo } from '../discover.js';
 import { UsageError } from '../errors.js';
 import { checkPlatform } from '../preflight.js';
 import { exactMatch, resolveId } from '../repo-id.js';
 import { managedServices } from '../managed-services.js';
 import { isLink } from '../remote-url.js';
+import { findByLink } from '../repo-link.js';
 import { refused } from './checks.js';
 import { failed } from './context.js';
 import type { Ctx, Result } from './context.js';
-import { findRepo } from './find-repo.js';
 import { stopEach, stopQuietly } from './stop-service.js';
 
 export interface OffArgs {
@@ -37,26 +38,24 @@ async function managedTargets(ctx: Ctx): Promise<Target[]> {
   );
 }
 
-async function scannedTargets(ctx: Ctx): Promise<Target[]> {
-  const { repos } = await scanRoots(ctx.cfg.roots, ctx.cfg.depth);
-  return repos.map((repo) => ({ id: repo.id, label: labelFor(repo.id, repo.path) }));
+function targetOf(repo: Repo): Target {
+  return { id: repo.id, label: labelFor(repo.id, repo.path) };
 }
 
-// A link resolves through the scanned repos' remotes, like on and status.
 // Managed ids come from sidecars, so a running repo whose folder was moved or deleted can still be
-// stopped. Exact ids are tried before any suffix, so "foo" never stops a running "x/foo" by accident.
+// stopped. Exact ids are tried before any suffix, so "foo" never stops a running "x/foo" by accident,
+// and before a link, so a root laid out by host (github.com/o/r) still works by id.
 async function findTarget(ctx: Ctx, query: string): Promise<Target> {
-  if (isLink(query)) {
-    const repo = await findRepo(ctx, query);
-    return { id: repo.id, label: labelFor(repo.id, repo.path) };
-  }
   const managed = await managedTargets(ctx);
   const exactManaged = exactMatch(query, managed);
   if (exactManaged) return exactManaged;
-  const scanned = await scannedTargets(ctx);
+  const { repos } = await scanRoots(ctx.cfg.roots, ctx.cfg.depth);
+  const exactScanned = exactMatch(query, repos);
+  if (exactScanned) return targetOf(exactScanned);
+  if (isLink(query)) return targetOf(await findByLink(query, repos));
+  const scanned = repos.map(targetOf);
   const managedIds = new Set(managed.map((target) => target.id));
-  const union = [...managed, ...scanned.filter((target) => !managedIds.has(target.id))];
-  return exactMatch(query, scanned) ?? resolveId(query, union);
+  return resolveId(query, [...managed, ...scanned.filter((target) => !managedIds.has(target.id))]);
 }
 
 async function offOne(ctx: Ctx, query: string): Promise<Result> {

@@ -14,16 +14,22 @@ describe('repoKey', () => {
     ['ssh://git@github.com:22/a/b.git', 'github.com/a/b'],
     ['github.com/a/b', 'github.com/a/b'],
     ['https://user@gitlab.example.com/team/app', 'gitlab.example.com/team/app'],
+    ['https://www.github.com/a/b', 'github.com/a/b'],
+    ['ssh://git@ssh.github.com:443/a/b.git', 'github.com/a/b'],
+    ['https://user:token@github.com/a/b', 'github.com/a/b'],
   ])('%s -> %s', (input, key) => {
     expect(repoKey(input)).toBe(key);
   });
 
-  test.each(['https://github.com/only-owner', 'git@github.com:', 'not a url', ''])(
-    '%j has no key',
-    (input) => {
-      expect(repoKey(input)).toBeUndefined();
-    },
-  );
+  test.each([
+    'https://user:secret@github.com/only',
+    'https://github.com/only-owner',
+    'git@github.com:',
+    'not a url',
+    '',
+  ])('%j has no key', (input) => {
+    expect(repoKey(input)).toBeUndefined();
+  });
 });
 
 describe('isLink', () => {
@@ -33,6 +39,7 @@ describe('isLink', () => {
     'ssh://git@github.com/a/b',
     'git@github.com:a/b.git',
     'github.com/a/b',
+    'www.github.com/a/b',
   ])('%s is a link', (input) => {
     expect(isLink(input)).toBe(true);
   });

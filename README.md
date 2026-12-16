@@ -209,7 +209,9 @@ command suggests the closest one.
 example `https://github.com/acme/my-repo/pull/12`), or a git remote address
 (`git@github.com:acme/my-repo.git`). duet-reach reads each repo's git remotes, any of them, so a
 fork is found by its upstream too. Only main checkouts match a link; turn a worktree on by its id.
-No match, or two clones of the same repo, is an error that says so.
+No match, or two clones of the same repo, is an error that says so. An exact id always wins over a
+link, so a root laid out by host (`~/ghq/github.com/acme/my-repo`) still works by id. `off <link>`
+needs the repo's folder in place; if it was moved or deleted, stop it by id.
 
 #### JSON output
 
@@ -221,6 +223,7 @@ Add `--json` to any command for machine-readable output. The JSON is the command
 - `on` success returns `id`, `label`, `state`, `pid`, `environmentId`, `sessionUrl`, `logPath`,
   `warnings` (always present, may be empty) and `alreadyRunning`.
 - `off <id>` returns `{ id, wasRunning }`. `off --all` returns `{ stopped, failed }`.
+- `rule` returns `{ rule }`. A link gives the same JSON as the repo's id.
 - `status` returns `{ servers }`: a list of rows with `id`, `state`, `pid`, `since`, `runs`,
   `lastExit`, `logPath`, `environmentId` and `sessionUrl`. `status <id>` returns the same shape
   with one row.
@@ -338,7 +341,9 @@ account offers Remote Control's trusted-devices setting, turn it on (see the
 ### Security model
 
 - Input is a repo id or a link only: never a path, never extra flags. A link is only compared
-  with the remotes in scanned repos' `.git/config`; it is never fetched or opened. For `on` and
+  with the remotes in scanned repos' `.git/config`; it is never fetched or opened. Any repo under
+  your roots can name any remote in its own config, so a link picks among your own clones only; the
+  reply names the repo it chose. Errors never repeat the raw link, which may carry a token. For `on` and
   `status`, the id or link must match a scanned repo. `off <id>` also matches managed servers by their saved id, so it can stop a
   repo whose folder was moved or deleted. It tries an exact id first (managed, then scanned) and
   only then a suffix across both, so `foo` never stops a running `x/foo` when a repo with id `foo`

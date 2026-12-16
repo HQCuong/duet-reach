@@ -17,11 +17,11 @@ export class UnknownRepoError extends DuetReachError {
   }
 }
 
+// Takes the normalised key, never the raw link, which may carry credentials.
 export class NoRemoteMatchError extends DuetReachError {
-  constructor(repo: string) {
-    super(
-      `No repo under your roots has ${repo} as a remote. Run "duet-reach list" to see available ids.`,
-    );
+  constructor(key?: string) {
+    const what = key ? `${key} as a remote` : 'a remote matching that link';
+    super(`No repo under your roots has ${what}. Run "duet-reach list" to see available ids.`);
   }
 }
 
