@@ -7,6 +7,8 @@ releases may include breaking changes, which are always called out below.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-16
+
 ### Added
 
 - `list` filters: text in the repo id (`list web`), `--on`, `--trusted` and `--untrusted`. They
