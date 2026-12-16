@@ -35,7 +35,7 @@ async function loadedTrustChecks(ctx: Ctx, trust: Trust): Promise<Check[]> {
   return checks;
 }
 
-const LISTED_IDS = 10;
+const LISTED_IDS = 3;
 
 async function allReposTrustCheck(ctx: Ctx, trust: Trust): Promise<Check> {
   const { repos } = await scanRoots(ctx.cfg.roots, ctx.cfg.depth);
@@ -55,7 +55,7 @@ async function allReposTrustCheck(ctx: Ctx, trust: Trust): Promise<Check> {
     name: 'trust-all',
     ok: true,
     warn: true,
-    message: `${missing.length} of ${repos.length} repos still need the trust prompt: ${shown}${more} (run \`claude\` once in each)`,
+    message: `${missing.length} of ${repos.length} repos still need the trust prompt: ${shown}${more}. Run \`claude\` once in each; \`duet-reach list --untrusted\` shows them all.`,
   };
 }
 

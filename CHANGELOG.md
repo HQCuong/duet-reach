@@ -7,6 +7,18 @@ releases may include breaking changes, which are always called out below.
 
 ## [Unreleased]
 
+### Added
+
+- `list` filters: text in the repo id (`list web`), `--on`, `--trusted` and `--untrusted`. They
+  combine, and the JSON shape is unchanged.
+- `--version` (`-v`) prints the installed version.
+- A mistyped command suggests the closest one (`lst` → `list`).
+
+### Changed
+
+- `doctor` names at most 3 repos that still need the trust prompt, and points to
+  `duet-reach list --untrusted` for the rest.
+
 ## [0.1.1] - 2026-12-15
 
 ### Fixed

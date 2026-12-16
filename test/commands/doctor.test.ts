@@ -40,13 +40,14 @@ describe('doctor', () => {
     });
   });
 
-  test('lists at most 10 ids and counts the rest', async () => {
+  test('lists at most 3 ids, counts the rest and points to list --untrusted', async () => {
     await writeFile(f.claudeJsonPath, JSON.stringify({ projects: {} }));
     for (let i = 0; i < 12; i++) await mkdir(join(f.root, `z/r${i}/.git`), { recursive: true });
     const r = await runDoctor(f.ctx(), {});
     expect(r.ok).toBe(true);
     expect(r.text).toContain('15 of 15 repos');
-    expect(r.text).toContain('and 5 more');
+    expect(r.text).toContain('and 12 more');
+    expect(r.text).toContain('duet-reach list --untrusted');
   });
 
   test('reads ~/.claude.json once however many repos are loaded', async () => {

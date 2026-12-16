@@ -19,11 +19,14 @@ import { DuetReachError, NoUserIdError, UsageError } from './errors.js';
 import { stateDir } from './paths.js';
 import { realRunner } from './runner.js';
 import { plistDir } from './state-layout.js';
+import { closest } from './suggest.js';
+import { packageVersion } from './version.js';
 
 const USAGE = `Usage: duet-reach <command> [options]
 
 Commands:
-  list              Show repos under the configured roots and their state
+  list [text]       Show repos under the configured roots and their state
+                    (--on, --trusted, --untrusted to filter)
   on <id>           Start a remote-control server for a repo
   off <id> | --all  Stop one server, or every managed server
   status [id]       Show managed servers, or one repo
@@ -32,7 +35,8 @@ Commands:
 
 Options:
   --json            Print JSON instead of text
-  -h, --help        Show this help`;
+  -h, --help        Show this help
+  -v, --version     Show the installed version`;
 
 type Command = (ctx: Ctx) => Promise<Result>;
 
@@ -65,7 +69,15 @@ type CommandDef = CtxCommandDef | StandaloneCommandDef | DiagnosticCommandDef;
 type Execution = (buildCtx: () => Promise<Ctx>) => Promise<Result>;
 
 const COMMANDS: Record<string, CommandDef> = {
-  list: { flags: [], minArgs: 0, maxArgs: 0, build: () => (ctx) => runList(ctx, {}) },
+  list: {
+    flags: ['on', 'trusted', 'untrusted'],
+    minArgs: 0,
+    maxArgs: 1,
+    build:
+      ({ positionals: [query], on, trust }) =>
+      (ctx) =>
+        runList(ctx, { query, on, trust }),
+  },
   on: {
     flags: [],
     minArgs: 1,
@@ -103,15 +115,19 @@ const COMMANDS: Record<string, CommandDef> = {
   },
 };
 
+function unknownCommand(name: string): string {
+  const guess = closest(name, Object.keys(COMMANDS));
+  const hint = guess ? `. Did you mean "${guess}"?` : '';
+  return `Unknown command: ${name}${hint}\n\n${USAGE}`;
+}
+
 function commandFor(args: CliArgs, io: Io): Execution {
   // hasOwn keeps inherited names such as "constructor" from looking like commands.
   const def =
     args.command !== undefined && Object.hasOwn(COMMANDS, args.command)
       ? COMMANDS[args.command]
       : undefined;
-  if (!def) {
-    throw new UsageError(args.command ? `Unknown command: ${args.command}\n\n${USAGE}` : USAGE);
-  }
+  if (!def) throw new UsageError(args.command ? unknownCommand(args.command) : USAGE);
   const extraFlag = args.flags.find((flag) => !def.flags.includes(flag));
   if (extraFlag) throw new UsageError(`${args.command} does not take --${extraFlag}.`);
   const count = args.positionals.length;
@@ -151,6 +167,10 @@ function failureOf(error: unknown): Result {
 async function execute(argv: string[], buildCtx: () => Promise<Ctx>, io: Io): Promise<Result> {
   const args = parseCli(argv);
   if (args.help) return { ok: true, data: { usage: USAGE }, text: USAGE };
+  if (args.version) {
+    const version = packageVersion();
+    return { ok: true, data: { version }, text: version };
+  }
   return commandFor(args, io)(buildCtx);
 }
 

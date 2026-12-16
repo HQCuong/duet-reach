@@ -8,7 +8,10 @@ export interface CliArgs {
   flags: string[];
   json: boolean;
   help: boolean;
+  version: boolean;
   all: boolean;
+  on: boolean;
+  trust?: 'trusted' | 'untrusted';
   yes: boolean;
   roots: string[];
   depth?: number;
@@ -17,13 +20,17 @@ export interface CliArgs {
 const OPTIONS = {
   json: { type: 'boolean' },
   all: { type: 'boolean' },
+  on: { type: 'boolean' },
+  trusted: { type: 'boolean' },
+  untrusted: { type: 'boolean' },
   root: { type: 'string', multiple: true },
   depth: { type: 'string' },
   yes: { type: 'boolean' },
   help: { type: 'boolean', short: 'h' },
+  version: { type: 'boolean', short: 'v' },
 } as const;
 
-const GLOBAL_FLAGS = new Set(['json', 'help']);
+const GLOBAL_FLAGS = new Set(['json', 'help', 'version']);
 
 function parseDepth(value: string | undefined): number | undefined {
   if (value === undefined) return undefined;
@@ -31,6 +38,12 @@ function parseDepth(value: string | undefined): number | undefined {
     throw new UsageError(`--depth must be a positive whole number, got "${value}".`);
   }
   return Number(value);
+}
+
+function parseTrust(trusted = false, untrusted = false): CliArgs['trust'] {
+  if (trusted && untrusted) throw new UsageError('Use --trusted or --untrusted, not both.');
+  if (trusted) return 'trusted';
+  return untrusted ? 'untrusted' : undefined;
 }
 
 export function parseCli(argv: string[]): CliArgs {
@@ -47,7 +60,10 @@ export function parseCli(argv: string[]): CliArgs {
     flags: Object.keys(values).filter((name) => !GLOBAL_FLAGS.has(name)),
     json: values.json ?? false,
     help: values.help ?? false,
+    version: values.version ?? false,
     all: values.all ?? false,
+    on: values.on ?? false,
+    trust: parseTrust(values.trusted, values.untrusted),
     yes: values.yes ?? false,
     roots: values.root ?? [],
     depth: parseDepth(values.depth),

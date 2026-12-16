@@ -1,4 +1,4 @@
-import { writeFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { main } from '../../src/cli.js';
 import { ConfigMissingError } from '../../src/errors.js';
@@ -72,7 +72,9 @@ describe('cli', () => {
     [['on', 'a', 'b']],
     [['off']],
     [['off', 'app', '--all']],
-    [['list', 'extra']],
+    [['list', 'a', 'b']],
+    [['list', '--trusted', '--untrusted']],
+    [['on', 'app', '--on']],
     [['doctor', 'extra']],
     [['status', '--all']],
     [['list', '--root', '/x']],
@@ -93,6 +95,34 @@ describe('cli', () => {
       expect(buildCtx).not.toHaveBeenCalled();
     },
   );
+
+  test('list passes text and filters through', async () => {
+    expect(await run('list', 'web', '--untrusted', '--json')).toBe(0);
+    expect(json()).toMatchObject({ repos: [{ id: 'root/y/web' }] });
+  });
+
+  test('a mistyped command suggests the closest one', async () => {
+    expect(await run('lst')).toBe(1);
+    expect(out.join('\n')).toContain('Unknown command: lst. Did you mean "list"?');
+  });
+
+  test('an unrelated command gets no suggestion', async () => {
+    expect(await run('bogus')).toBe(1);
+    expect(out.join('\n')).not.toContain('Did you mean');
+  });
+
+  test.each(['--version', '-v'])('%s prints the package version with exit 0', async (flag) => {
+    const { version } = JSON.parse(
+      await readFile(new URL('../../package.json', import.meta.url), 'utf8'),
+    ) as { version: string };
+    const buildCtx = vi.fn(async () => f.ctx());
+    expect(await main([flag], buildCtx, print)).toBe(0);
+    expect(out).toEqual([version]);
+    out = [];
+    expect(await main([flag, '--json'], buildCtx, print)).toBe(0);
+    expect(json()).toEqual({ version });
+    expect(buildCtx).not.toHaveBeenCalled();
+  });
 
   test('--help prints usage with exit 0', async () => {
     const buildCtx = vi.fn(async () => f.ctx());

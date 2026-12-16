@@ -187,6 +187,7 @@ refuses such roots and `doctor` reports them in an existing config.
 
 ```sh
 duet-reach list            # repos under your roots and their state
+duet-reach list web --on   # filter: text in the id, --on, --trusted, --untrusted
 duet-reach on <id>         # start a server, print the session URL
 duet-reach off <id>        # stop one server
 duet-reach off --all       # stop every managed server
@@ -197,6 +198,10 @@ duet-reach doctor          # check config, roots, claude and trust
 An id is the repo path relative to its root, prefixed with the root folder name, for example
 `projects/team/my-repo`. Any unique suffix works (`my-repo`). An ambiguous suffix is an error that
 lists the matches.
+
+`list` filters combine: `list web --untrusted` shows repos with `web` in their id (any case) that
+still need the trust prompt. `duet-reach --version` prints the installed version, and a mistyped
+command suggests the closest one.
 
 #### JSON output
 
@@ -256,7 +261,7 @@ through duet-reach instead, and you can just say "update this PR" or "fix this i
 
 ```txt
 When a task needs code on my Mac (update a PR, fix an issue, any change in a repo), never use "create session" directly. Instead:
-1. Ask the "duet-entry" session to run `duet-reach list --json` and pick the repo whose folder name matches the GitHub repo. If none or several match, ask me.
+1. Ask the "duet-entry" session to run `duet-reach list <repo name> --json` and pick the repo whose folder name matches the GitHub repo. If none or several match, ask me.
 2. Ask duet-entry to run `duet-reach on <id> --json` and use the session from its sessionUrl (reuse it if alreadyRunning).
 3. Send the task to that session, with the PR or issue link.
 4. When the task is done and I confirm, ask duet-entry to run `duet-reach off <id>`.

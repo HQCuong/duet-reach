@@ -17,6 +17,32 @@ beforeEach(async () => {
 afterEach(() => f.cleanup());
 
 describe('list', () => {
+  const ids = (r: { data: unknown }) =>
+    (r.data as { repos: { id: string }[] }).repos.map((repo) => repo.id);
+
+  test('filters by text in the id, ignoring case', async () => {
+    expect(ids(await runList(f.ctx(), { query: 'WEB' }))).toEqual(['root/x/web', 'root/y/web']);
+  });
+
+  test('--on keeps only repos that are not off', async () => {
+    await runOn(f.ctx(), { id: 'app' });
+    expect(ids(await runList(f.ctx(), { on: true }))).toEqual(['root/team/app']);
+  });
+
+  test('--trusted and --untrusted keep repos by trust verdict', async () => {
+    expect(ids(await runList(f.ctx(), { trust: 'untrusted' }))).toEqual(['root/y/web']);
+    expect(ids(await runList(f.ctx(), { trust: 'trusted' }))).toEqual([
+      'root/team/app',
+      'root/x/web',
+    ]);
+  });
+
+  test('filters combine, and an empty match says so', async () => {
+    const r = await runList(f.ctx(), { query: 'web', on: true });
+    expect(ids(r)).toEqual([]);
+    expect(r.text).toContain('No repos match the filter.');
+  });
+
   test('rows with state, worktree flag and path', async () => {
     await runOn(f.ctx(), { id: 'app' });
     const r = await runList(f.ctx(), {});
