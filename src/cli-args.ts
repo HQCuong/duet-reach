@@ -15,6 +15,7 @@ export interface CliArgs {
   yes: boolean;
   roots: string[];
   depth?: number;
+  entry?: string;
 }
 
 const OPTIONS = {
@@ -25,6 +26,7 @@ const OPTIONS = {
   untrusted: { type: 'boolean' },
   root: { type: 'string', multiple: true },
   depth: { type: 'string' },
+  entry: { type: 'string' },
   yes: { type: 'boolean' },
   help: { type: 'boolean', short: 'h' },
   version: { type: 'boolean', short: 'v' },
@@ -67,5 +69,6 @@ export function parseCli(argv: string[]): CliArgs {
     yes: values.yes ?? false,
     roots: values.root ?? [],
     depth: parseDepth(values.depth),
+    entry: values.entry,
   };
 }

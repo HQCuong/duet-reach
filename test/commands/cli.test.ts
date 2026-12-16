@@ -75,6 +75,9 @@ describe('cli', () => {
     [['list', 'a', 'b']],
     [['list', '--trusted', '--untrusted']],
     [['on', 'app', '--on']],
+    [['rule', 'extra']],
+    [['rule', '--entry', '']],
+    [['list', '--entry', 'x']],
     [['doctor', 'extra']],
     [['status', '--all']],
     [['list', '--root', '/x']],
@@ -122,6 +125,22 @@ describe('cli', () => {
     expect(await main([flag, '--json'], buildCtx, print)).toBe(0);
     expect(json()).toEqual({ version });
     expect(buildCtx).not.toHaveBeenCalled();
+  });
+
+  test('rule prints the Duet rule for the default entry session', async () => {
+    const buildCtx = vi.fn(async () => f.ctx());
+    expect(await main(['rule'], buildCtx, print)).toBe(0);
+    const text = out.join('\n');
+    expect(text).toContain('Ask the "duet-entry" session to run `duet-reach on <link> --json`');
+    expect(text).toContain('duet-reach off <id>');
+    expect(buildCtx).not.toHaveBeenCalled();
+  });
+
+  test('rule --entry names another entry session, and --json wraps it', async () => {
+    expect(await run('rule', '--entry', 'front-desk', '--json')).toBe(0);
+    const { rule } = json() as { rule: string };
+    expect(rule).toContain('Ask the "front-desk" session');
+    expect(rule).not.toContain('duet-entry');
   });
 
   test('--help prints usage with exit 0', async () => {

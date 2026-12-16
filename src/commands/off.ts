@@ -4,9 +4,11 @@ import { UsageError } from '../errors.js';
 import { checkPlatform } from '../preflight.js';
 import { exactMatch, resolveId } from '../repo-id.js';
 import { managedServices } from '../managed-services.js';
+import { isLink } from '../remote-url.js';
 import { refused } from './checks.js';
 import { failed } from './context.js';
 import type { Ctx, Result } from './context.js';
+import { findRepo } from './find-repo.js';
 import { stopEach, stopQuietly } from './stop-service.js';
 
 export interface OffArgs {
@@ -40,9 +42,14 @@ async function scannedTargets(ctx: Ctx): Promise<Target[]> {
   return repos.map((repo) => ({ id: repo.id, label: labelFor(repo.id, repo.path) }));
 }
 
+// A link resolves through the scanned repos' remotes, like on and status.
 // Managed ids come from sidecars, so a running repo whose folder was moved or deleted can still be
 // stopped. Exact ids are tried before any suffix, so "foo" never stops a running "x/foo" by accident.
 async function findTarget(ctx: Ctx, query: string): Promise<Target> {
+  if (isLink(query)) {
+    const repo = await findRepo(ctx, query);
+    return { id: repo.id, label: labelFor(repo.id, repo.path) };
+  }
   const managed = await managedTargets(ctx);
   const exactManaged = exactMatch(query, managed);
   if (exactManaged) return exactManaged;

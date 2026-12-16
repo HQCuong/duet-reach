@@ -13,6 +13,7 @@ import { runInit } from './commands/init.js';
 import { runList } from './commands/list.js';
 import { runOff } from './commands/off.js';
 import { runOn } from './commands/on.js';
+import { runRule } from './commands/rule.js';
 import { runStatus } from './commands/status.js';
 import { loadConfig } from './config.js';
 import { DuetReachError, NoUserIdError, UsageError } from './errors.js';
@@ -27,11 +28,14 @@ const USAGE = `Usage: duet-reach <command> [options]
 Commands:
   list [text]       Show repos under the configured roots and their state
                     (--on, --trusted, --untrusted to filter)
-  on <id>           Start a remote-control server for a repo
-  off <id> | --all  Stop one server, or every managed server
-  status [id]       Show managed servers, or one repo
+  on <id|link>      Start a remote-control server for a repo
+  off <id|link>     Stop one server (--all: every managed server)
+  status [id|link]  Show managed servers, or one repo
   doctor            Check config, roots, claude and trust
   init              Create the config (--root <dir> ..., --depth <n>, --yes)
+  rule              Print the rule to paste into Duet (--entry <session name>)
+
+A link is a GitHub link to the repo, a PR or an issue; it finds the repo by its git remote.
 
 Options:
   --json            Print JSON instead of text
@@ -112,6 +116,12 @@ const COMMANDS: Record<string, CommandDef> = {
     maxArgs: 0,
     standalone: ({ roots, depth, yes }, { env, isTTY }) =>
       runInit({ roots, depth, yes, env, isTTY }),
+  },
+  rule: {
+    flags: ['entry'],
+    minArgs: 0,
+    maxArgs: 0,
+    standalone: ({ entry }) => runRule({ entry }),
   },
 };
 

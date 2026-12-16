@@ -7,6 +7,13 @@ releases may include breaking changes, which are always called out below.
 
 ## [Unreleased]
 
+### Added
+
+- `on`, `status` and `off` take a GitHub link to the repo, a PR or an issue, or a git remote
+  address, and find the repo by its git remotes. Only main checkouts match a link.
+- `duet-reach rule` prints the rule to paste into Duet (`--entry <name>` for another entry-point
+  session name). The rule now turns a repo on from the task's link, with no name matching.
+
 ## [0.2.0] - 2026-12-16
 
 ### Added

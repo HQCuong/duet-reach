@@ -17,6 +17,14 @@ export class UnknownRepoError extends DuetReachError {
   }
 }
 
+export class NoRemoteMatchError extends DuetReachError {
+  constructor(repo: string) {
+    super(
+      `No repo under your roots has ${repo} as a remote. Run "duet-reach list" to see available ids.`,
+    );
+  }
+}
+
 export class AmbiguousRepoError extends DuetReachError {
   constructor(
     query: string,

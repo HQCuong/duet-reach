@@ -189,10 +189,12 @@ refuses such roots and `doctor` reports them in an existing config.
 duet-reach list            # repos under your roots and their state
 duet-reach list web --on   # filter: text in the id, --on, --trusted, --untrusted
 duet-reach on <id>         # start a server, print the session URL
+duet-reach on <link>       # the same, from a GitHub link to the repo, a PR or an issue
 duet-reach off <id>        # stop one server
 duet-reach off --all       # stop every managed server
 duet-reach status [id]     # managed servers, or one repo
 duet-reach doctor          # check config, roots, claude and trust
+duet-reach rule            # print the rule to paste into Duet
 ```
 
 An id is the repo path relative to its root, prefixed with the root folder name, for example
@@ -202,6 +204,12 @@ lists the matches.
 `list` filters combine: `list web --untrusted` shows repos with `web` in their id (any case) that
 still need the trust prompt. `duet-reach --version` prints the installed version, and a mistyped
 command suggests the closest one.
+
+`on`, `status` and `off` also take a link: a GitHub link to the repo, a PR or an issue (for
+example `https://github.com/acme/my-repo/pull/12`), or a git remote address
+(`git@github.com:acme/my-repo.git`). duet-reach reads each repo's git remotes, any of them, so a
+fork is found by its upstream too. Only main checkouts match a link; turn a worktree on by its id.
+No match, or two clones of the same repo, is an error that says so.
 
 #### JSON output
 
@@ -257,14 +265,14 @@ through duet-reach instead, and you can just say "update this PR" or "fix this i
 - **Claude Code**: `CLAUDE.md`
 - Or the equivalent in your agent
 
-**Example rule:**
+**The rule.** `duet-reach rule` prints it, ready to paste. If your entry-point session has another
+name, pass it: `duet-reach rule --entry front-desk`.
 
 ```txt
 When a task needs code on my Mac (update a PR, fix an issue, any change in a repo), never use "create session" directly. Instead:
-1. Ask the "duet-entry" session to run `duet-reach list <repo name> --json` and pick the repo whose folder name matches the GitHub repo. If none or several match, ask me.
-2. Ask duet-entry to run `duet-reach on <id> --json` and use the session from its sessionUrl (reuse it if alreadyRunning).
-3. Send the task to that session, with the PR or issue link.
-4. When the task is done and I confirm, ask duet-entry to run `duet-reach off <id>`.
+1. Ask the "duet-entry" session to run `duet-reach on <link> --json`, where <link> is the GitHub link of the PR, issue or repo (a repo id from `duet-reach list` also works). If no repo or several repos match, show me the error and ask which one.
+2. Use the session from its sessionUrl (reuse it if alreadyRunning) and send it the task with the link.
+3. When the task is done and I confirm, ask duet-entry to run `duet-reach off <id>`, with the id from step 1.
 ```
 
 Two tasks in the same repo at the same time share one working tree, so they can get in each
@@ -329,8 +337,9 @@ account offers Remote Control's trusted-devices setting, turn it on (see the
 
 ### Security model
 
-- Input is a repo id only: never a path, never extra flags. For `on` and `status`, the id must
-  match a scanned repo. `off <id>` also matches managed servers by their saved id, so it can stop a
+- Input is a repo id or a link only: never a path, never extra flags. A link is only compared
+  with the remotes in scanned repos' `.git/config`; it is never fetched or opened. For `on` and
+  `status`, the id or link must match a scanned repo. `off <id>` also matches managed servers by their saved id, so it can stop a
   repo whose folder was moved or deleted. It tries an exact id first (managed, then scanned) and
   only then a suffix across both, so `foo` never stops a running `x/foo` when a repo with id `foo`
   exists.
