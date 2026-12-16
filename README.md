@@ -262,7 +262,11 @@ server may be crash-looping.
 
 Without a rule, Duet may open a session in a repo with its own "create session" tool. In our test
 that session stayed pending, waiting for a server that wasn't running. Add a rule so Duet goes
-through duet-reach instead, and you can just say "update this PR" or "fix this issue":
+through duet-reach instead, and you can just say "update this PR" or "fix this issue".
+
+The rule covers tasks that only read code too: explaining how something works, reviewing, planning
+or estimating. In our use, a rule limited to code changes left Duet answering those from memory
+instead of opening the repo. Add the rule to:
 
 - **Claude Duet**: its instructions
 - **Claude Code**: `CLAUDE.md`
@@ -272,10 +276,10 @@ through duet-reach instead, and you can just say "update this PR" or "fix this i
 name, pass it: `duet-reach rule --entry front-desk`.
 
 ```txt
-When a task needs code on my Mac (update a PR, fix an issue, any change in a repo), never use "create session" directly. Instead:
-1. Ask the "duet-entry" session to run `duet-reach on <link> --json`, where <link> is the GitHub link of the PR, issue or repo (a repo id from `duet-reach list` also works). If no repo or several repos match, show me the error and ask which one.
-2. Use the session from its sessionUrl (reuse it if alreadyRunning) and send it the task with the link.
-3. When the task is done and I confirm, ask duet-entry to run `duet-reach off <id>`, with the id from step 1.
+Whenever a task depends on code in one of my repos, whether it changes code (update a PR, fix an issue) or only reads it (explain how something works, review, plan, estimate, find a bug), work in a session in that repo on my Mac. Don't answer from memory or guess about the code, and never use "create session" directly. Instead:
+1. Ask the "duet-entry" session to run `duet-reach on <link> --json`, where <link> is the GitHub link of the PR, issue or repo. If you have no link, ask it to run `duet-reach list <repo name> --json` and use the id it shows. If no repo or several repos match, show me the result and ask which one.
+2. Use the session from its sessionUrl (reuse it if alreadyRunning) and send it the task with the link. If the task only reads code, tell that session not to change anything.
+3. When the task is done and I confirm, ask "duet-entry" to run `duet-reach off <id>`, with the id from step 1.
 ```
 
 Two tasks in the same repo at the same time share one working tree, so they can get in each

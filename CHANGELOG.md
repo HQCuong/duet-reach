@@ -7,6 +7,12 @@ releases may include breaking changes, which are always called out below.
 
 ## [Unreleased]
 
+### Changed
+
+- `duet-reach rule` and the README rule now cover tasks that only read code (explain, review, plan,
+  estimate), tell Duet not to guess about code, and fall back to `list <repo name>` when there is
+  no link.
+
 ## [0.3.0] - 2026-12-16
 
 ### Added
