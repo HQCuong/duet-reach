@@ -7,6 +7,17 @@ releases may include breaking changes, which are always called out below.
 
 ## [Unreleased]
 
+### Changed
+
+- `duet-reach rule` and the README rule are down to three lines. They put the Mac first and fall
+  back to a cloud session only when the entry-point session can't be reached, with a one-line
+  reason.
+
+### Added
+
+- README troubleshooting: what to do when Duet shows the entry-point session as not connected after
+  the Mac slept.
+
 ## [0.3.1] - 2026-12-16
 
 ### Changed

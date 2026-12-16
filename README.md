@@ -266,7 +266,9 @@ through duet-reach instead, and you can just say "update this PR" or "fix this i
 
 The rule covers tasks that only read code too: explaining how something works, reviewing, planning
 or estimating. In our use, a rule limited to code changes left Duet answering those from memory
-instead of opening the repo. Add the rule to:
+instead of opening the repo. It also puts your Mac first: in our use, Duet without it went straight
+to a cloud session. It still falls back to the cloud when the entry-point session can't be reached,
+and says why. Add the rule to:
 
 - **Claude Duet**: its instructions
 - **Claude Code**: `CLAUDE.md`
@@ -276,10 +278,9 @@ instead of opening the repo. Add the rule to:
 name, pass it: `duet-reach rule --entry front-desk`.
 
 ```txt
-Whenever a task depends on code in one of my repos, whether it changes code (update a PR, fix an issue) or only reads it (explain how something works, review, plan, estimate, find a bug), work in a session in that repo on my Mac. Don't answer from memory or guess about the code, and never use "create session" directly. Instead:
-1. Ask the "duet-entry" session to run `duet-reach on <link> --json`, where <link> is the GitHub link of the PR, issue or repo. If you have no link, ask it to run `duet-reach list <repo name> --json` and use the id it shows. If no repo or several repos match, show me the result and ask which one.
-2. Use the session from its sessionUrl (reuse it if alreadyRunning) and send it the task with the link. If the task only reads code, tell that session not to change anything.
-3. When the task is done and I confirm, ask "duet-entry" to run `duet-reach off <id>`, with the id from step 1.
+For any task that needs code from my repos (reading or changing it), don't guess: ask "duet-entry" to run `duet-reach on <GitHub link or repo name> --json`, then send the task to the sessionUrl it returns.
+If duet-entry is not connected or that command fails, tell me why in one line, then use a cloud session.
+When I confirm the task is done, ask duet-entry to run `duet-reach off <id>`.
 ```
 
 Two tasks in the same repo at the same time share one working tree, so they can get in each
@@ -381,15 +382,16 @@ To report a vulnerability, see [SECURITY.md](./SECURITY.md).
 
 ### Troubleshooting
 
-| Symptom                                      | What to do                                                                                                                       |
-| -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `on` refuses: repo not trusted               | Run `claude` once in that repo's folder and accept the trust prompt.                                                             |
-| `on` times out after 45 s                    | Read the log lines it prints. If the one-time consent was never accepted, run `claude remote-control` once by hand.              |
-| `on` refuses: cap reached                    | `duet-reach status` to see what is running, then `off` one you no longer need.                                                   |
-| A repo is missing from `list`                | Check that its root is in your config (`doctor`) and that it is within `--depth` levels of the root.                             |
-| `status` stays `starting` or `crash-looping` | Look at the repo's log in `~/.local/state/duet-reach/logs/`. Fix the cause, then `off` and `on` again.                           |
-| Repo tools (MCP servers) don't load in Duet  | They start the same way as in a terminal in that folder. Check they work there first; a tool that needs Docker needs it running. |
-| Anything else                                | `duet-reach doctor --json`, then open an [issue](https://github.com/HQCuong/duet-reach/issues/new) with its output.              |
+| Symptom                                                                        | What to do                                                                                                                                                                                                                                                                      |
+| ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `on` refuses: repo not trusted                                                 | Run `claude` once in that repo's folder and accept the trust prompt.                                                                                                                                                                                                            |
+| `on` times out after 45 s                                                      | Read the log lines it prints. If the one-time consent was never accepted, run `claude remote-control` once by hand.                                                                                                                                                             |
+| `on` refuses: cap reached                                                      | `duet-reach status` to see what is running, then `off` one you no longer need.                                                                                                                                                                                                  |
+| A repo is missing from `list`                                                  | Check that its root is in your config (`doctor`) and that it is within `--depth` levels of the root.                                                                                                                                                                            |
+| `status` stays `starting` or `crash-looping`                                   | Look at the repo's log in `~/.local/state/duet-reach/logs/`. Fix the cause, then `off` and `on` again.                                                                                                                                                                          |
+| Repo tools (MCP servers) don't load in Duet                                    | They start the same way as in a terminal in that folder. Check they work there first; a tool that needs Docker needs it running.                                                                                                                                                |
+| Duet says the entry-point session is not connected (often after the Mac slept) | Its terminal may show it reconnected while Duet still shows it offline, a Remote Control sync issue others report too ([#34531](https://github.com/anthropics/claude-code/issues/34531)). In its terminal press Ctrl+C and run `claude remote-control --name duet-entry` again. |
+| Anything else                                                                  | `duet-reach doctor --json`, then open an [issue](https://github.com/HQCuong/duet-reach/issues/new) with its output.                                                                                                                                                             |
 
 ### Limits
 
