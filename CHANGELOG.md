@@ -7,6 +7,8 @@ releases may include breaking changes, which are always called out below.
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-16
+
 ### Changed
 
 - `duet-reach rule` and the README rule now cover tasks that only read code (explain, review, plan,
