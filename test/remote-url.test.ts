@@ -17,6 +17,9 @@ describe('repoKey', () => {
     ['https://www.github.com/a/b', 'github.com/a/b'],
     ['ssh://git@ssh.github.com:443/a/b.git', 'github.com/a/b'],
     ['https://user:token@github.com/a/b', 'github.com/a/b'],
+    ['https://user:to/SECRET@github.com/o/r', 'github.com/o/r'],
+    ['https://user:p@SECRET@github.com/o/r', 'github.com/o/r'],
+    ['oauth2:SECRET@gitlab.com:o/r', 'gitlab.com/o/r'],
   ])('%s -> %s', (input, key) => {
     expect(repoKey(input)).toBe(key);
   });

@@ -1,18 +1,25 @@
 const LINK_PREFIXES = ['https://', 'http://', 'ssh://', 'git@', 'github.com/', 'www.github.com/'];
 const HOST_ALIASES: Record<string, string> = { 'ssh.github.com': 'github.com' };
 
-// scheme? user@? host :port? then ":" or "/" then owner/repo, ignoring anything after.
-const REPO_ADDRESS =
-  /^(?:[a-z+]+:\/\/)?(?:[^@/\s]+@)?([^/:\s]+)(?::\d+)?[:/]([^/\s@]+)\/([^/\s#?@]+)/i;
+// scheme? host :port? then ":" or "/" then owner/repo, ignoring anything after.
+const REPO_ADDRESS = /^(?:[a-z+]+:\/\/)?([^/:\s@]+)(?::\d+)?[:/]([^/\s@]+)\/([^/\s#?@]+)/i;
 
 export function isLink(query: string): boolean {
   const lower = query.toLowerCase();
   return LINK_PREFIXES.some((prefix) => lower.startsWith(prefix));
 }
 
+// Userinfo ends at the last "@", even when a password holds "/" or "@".
+function withoutUserinfo(input: string): string {
+  const at = input.lastIndexOf('@');
+  if (at < 0) return input;
+  const scheme = /^[a-z+]+:\/\//i.exec(input)?.[0] ?? '';
+  return scheme + input.slice(at + 1);
+}
+
 // "host/owner/repo" in lower case, from a web link or a git remote address.
 export function repoKey(input: string): string | undefined {
-  const match = REPO_ADDRESS.exec(input.trim());
+  const match = REPO_ADDRESS.exec(withoutUserinfo(input.trim()));
   if (!match) return undefined;
   const [, host, owner, repo] = match as unknown as [string, string, string, string];
   const name = repo.replace(/\.git$/i, '');

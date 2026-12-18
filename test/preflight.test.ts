@@ -22,7 +22,7 @@ describe('checkClaude', () => {
     const bin = join(tmp, 'claude');
     await writeFile(bin, '#!/bin/sh\n');
     await chmod(bin, 0o755);
-    expect(await checkClaude(bin)).toMatchObject({ name: 'claude', ok: true });
+    expect(await checkClaude(bin, '/usr/bin')).toMatchObject({ name: 'claude', ok: true });
   });
 
   test('ok for a symlink to an executable', async () => {
@@ -31,24 +31,24 @@ describe('checkClaude', () => {
     await chmod(bin, 0o755);
     const link = join(tmp, 'claude');
     await symlink(bin, link);
-    expect((await checkClaude(link)).ok).toBe(true);
+    expect((await checkClaude(link, '/usr/bin')).ok).toBe(true);
   });
 
   test('fails for a non-executable file', async () => {
     const bin = join(tmp, 'claude');
     await writeFile(bin, 'x');
     await chmod(bin, 0o644);
-    expect(await checkClaude(bin)).toMatchObject({ name: 'claude', ok: false });
+    expect(await checkClaude(bin, '/usr/bin')).toMatchObject({ name: 'claude', ok: false });
   });
 
   test('fails for a directory', async () => {
     const dir = join(tmp, 'claude');
     await mkdir(dir);
-    expect(await checkClaude(dir)).toMatchObject({ name: 'claude', ok: false });
+    expect(await checkClaude(dir, '/usr/bin')).toMatchObject({ name: 'claude', ok: false });
   });
 
   test('fails for a missing file', async () => {
-    expect((await checkClaude(join(tmp, 'nope'))).ok).toBe(false);
+    expect((await checkClaude(join(tmp, 'nope'), '/usr/bin')).ok).toBe(false);
   });
 });
 
@@ -96,6 +96,22 @@ describe('checkTrust', () => {
   test('fails when projects is not an object', async () => {
     const path = await claudeJson(JSON.stringify({ projects: 'x' }));
     expect(await checkTrust(repo, path)).toMatchObject({ ok: false });
+  });
+});
+
+describe('checkClaude paths', () => {
+  test('refuses a relative claudePath or PATH entry and points to init', async () => {
+    expect(await checkClaude('claude', '/usr/bin')).toMatchObject({
+      ok: false,
+      message: expect.stringContaining(
+        'claudePath must be an absolute path. Run "duet-reach init --yes"',
+      ),
+    });
+    for (const pathEnv of ['.:/usr/bin', '/usr/bin:', '', undefined]) {
+      expect((await checkClaude('/usr/bin/true', pathEnv)).message).toContain(
+        'every env.PATH entry must be an absolute path',
+      );
+    }
   });
 });
 

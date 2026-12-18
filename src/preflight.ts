@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { isAbsolute, join } from 'node:path';
 import { managedServices, serviceId } from './managed-services.js';
 import type { ServiceStore } from './managed-services.js';
 import { isExecutableFile } from './which.js';
@@ -12,7 +12,20 @@ export interface Check {
   message: string;
 }
 
-export async function checkClaude(path: string): Promise<Check> {
+// The server runs inside each repo, so a relative program or PATH entry would resolve there.
+function relativePathProblem(path: string, pathEnv: unknown): string | undefined {
+  if (!isAbsolute(path)) return 'claudePath must be an absolute path.';
+  if (typeof pathEnv !== 'string' || pathEnv.split(':').some((dir) => !isAbsolute(dir))) {
+    return 'every env.PATH entry must be an absolute path.';
+  }
+  return undefined;
+}
+
+export async function checkClaude(path: string, pathEnv: unknown): Promise<Check> {
+  const problem = relativePathProblem(path, pathEnv);
+  if (problem) {
+    return { name: 'claude', ok: false, message: `${problem} Run "duet-reach init --yes".` };
+  }
   if (await isExecutableFile(path)) {
     return { name: 'claude', ok: true, message: `claude found at ${path}` };
   }

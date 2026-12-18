@@ -11,9 +11,9 @@ export class ConfigMissingError extends DuetReachError {
   }
 }
 
-// Masks "user:token@" in anything URL-shaped, so a query never echoes credentials.
-function redactCredentials(text: string): string {
-  return text.replace(/\/\/[^/@\s]*@/g, '//***@');
+// Masks everything up to the last "@", so a query never echoes "user:token@".
+export function redactCredentials(text: string): string {
+  return text.replace(/^(\S*?\/\/)?\S*@/, '$1***@');
 }
 
 export class UnknownRepoError extends DuetReachError {
@@ -37,7 +37,9 @@ export class AmbiguousRepoError extends DuetReachError {
     query: string,
     readonly matches: string[],
   ) {
-    super(`"${query}" matches several repos: ${matches.join(', ')}. Use a longer id.`);
+    super(
+      `"${redactCredentials(query)}" matches several repos: ${matches.join(', ')}. Use a longer id.`,
+    );
   }
 }
 

@@ -15,15 +15,16 @@ releases may include breaking changes, which are always called out below.
 
 ### Security
 
-- An ambiguous link no longer echoes the raw link, which may carry a token; it names the
-  normalised remote instead. An unknown query masks any `user:token@` part.
+- Errors no longer echo credentials. An ambiguous link names the normalised remote, and any query
+  or stray argument is shown with everything up to its last `@` masked. Userinfo is dropped before
+  a link is matched, even when the password holds `/` or `@`.
 - `on` now refuses when the trust prompt can't be verified (unreadable or unexpected
   `~/.claude.json`), instead of warning and starting. `doctor` reports this as a failure.
-- `init` ignores relative `PATH` entries when looking for `claude` and `node`, and the config must
-  use an absolute `claudePath` and absolute `env.PATH` entries. A relative entry would resolve
-  inside each repo the server runs in.
-- The config, plists, sidecars and logs folder are created owner-only (`0700` folders, `0600`
-  files), and existing ones are tightened on the next write.
+- `init` ignores relative `PATH` entries when looking for `claude` and `node`. `on` and `doctor`
+  refuse a relative `claudePath` or `env.PATH` entry and point to `duet-reach init --yes`; `off`
+  and `status` keep working. A relative entry would resolve inside each repo the server runs in.
+- The config, plists, sidecars and logs folder are owner-only (`0700` folders, `0600` files).
+  Every command tightens what older versions created.
 
 ### Added
 

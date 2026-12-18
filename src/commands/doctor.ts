@@ -71,7 +71,7 @@ export async function runDoctor(ctx: Ctx, _args: DoctorArgs): Promise<Result> {
   return report([
     { name: 'config', ok: true, message: 'Config loaded.' },
     await rootsCheck(ctx),
-    await checkClaude(ctx.cfg.claudePath),
+    await checkClaude(ctx.cfg.claudePath, ctx.cfg.env?.PATH),
     checkPlatform(ctx.platform),
     ...(await loadedTrustChecks(ctx, trust)),
     await allReposTrustCheck(ctx, trust),

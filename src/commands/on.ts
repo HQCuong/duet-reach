@@ -113,7 +113,7 @@ export async function runOn(ctx: Ctx, args: OnArgs): Promise<Result> {
     await waitUntilUnloaded(ctx, spec.label);
   }
   const checks = await Promise.all([
-    checkClaude(ctx.cfg.claudePath),
+    checkClaude(ctx.cfg.claudePath, ctx.cfg.env?.PATH),
     checkTrust(repo.path, ctx.claudeJsonPath),
     checkCap(ctx, ctx.cfg.cap),
   ]);

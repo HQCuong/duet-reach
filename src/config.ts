@@ -17,13 +17,20 @@ export interface Config {
   waitSeconds: number;
 }
 
+function absoluteEntries(pathEnv: string | undefined): string {
+  return (pathEnv ?? '')
+    .split(':')
+    .filter((dir) => isAbsolute(dir))
+    .join(':');
+}
+
 export function defaultConfig(partial: Partial<Config>): Config {
   return {
     version: 1,
     roots: [],
     depth: 3,
     claudePath: 'claude',
-    env: { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '' },
+    env: { PATH: absoluteEntries(process.env.PATH), HOME: process.env.HOME ?? '' },
     cap: 5,
     capacity: 2,
     waitSeconds: 45,
@@ -52,17 +59,6 @@ function parseConfig(raw: string): Partial<Config> {
   return data as Partial<Config>;
 }
 
-// The server runs inside each repo, so a relative program or PATH entry would resolve there.
-function assertAbsolutePaths(cfg: Config): void {
-  if (typeof cfg.claudePath !== 'string' || !isAbsolute(cfg.claudePath)) {
-    throw new ConfigInvalidError('claudePath must be an absolute path.');
-  }
-  const entries = typeof cfg.env?.PATH === 'string' ? cfg.env.PATH.split(':') : [];
-  if (entries.some((dir) => !isAbsolute(dir))) {
-    throw new ConfigInvalidError('every env.PATH entry must be an absolute path.');
-  }
-}
-
 export async function loadConfig(path: string = configPath()): Promise<Config> {
   let raw: string;
   try {
@@ -74,7 +70,6 @@ export async function loadConfig(path: string = configPath()): Promise<Config> {
   const cfg = defaultConfig(parseConfig(raw));
   const roots = cfg.roots.map((root) => expandHome(root));
   validateRoots(roots);
-  assertAbsolutePaths(cfg);
   return { ...cfg, roots };
 }
 

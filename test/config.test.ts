@@ -1,10 +1,11 @@
-import { mkdtemp, stat, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { defaultConfig, loadConfig, saveConfig } from '../src/config.js';
 import { ConfigInvalidError, ConfigMissingError } from '../src/errors.js';
 import { configPath, expandHome, stateDir } from '../src/paths.js';
+import { tightenExisting } from '../src/private-fs.js';
 
 describe('paths', () => {
   test('expandHome expands ~ and strips trailing slash', () => {
@@ -51,14 +52,26 @@ describe('config', () => {
     expect((await stat(join(dir, 'config.json'))).mode & 0o777).toBe(0o600);
   });
 
-  test('loadConfig rejects a relative claudePath or PATH entry', async () => {
-    const path = join(await mkdtemp(join(tmpdir(), 'duet-')), 'config.json');
-    const env = { PATH: '/usr/bin', HOME: '/h' };
-    await writeFile(path, JSON.stringify({ roots: ['/r'], claudePath: 'claude', env }));
-    await expect(loadConfig(path)).rejects.toThrow('claudePath must be an absolute path');
-    const relEnv = { PATH: '.:/usr/bin', HOME: '/h' };
-    await writeFile(path, JSON.stringify({ roots: ['/r'], claudePath: '/c', env: relEnv }));
-    await expect(loadConfig(path)).rejects.toThrow('env.PATH entry must be an absolute path');
+  test('the default PATH keeps only absolute shell entries', () => {
+    const saved = process.env.PATH;
+    process.env.PATH = '.:/usr/bin::bin:/bin:';
+    try {
+      expect(defaultConfig({}).env.PATH).toBe('/usr/bin:/bin');
+    } finally {
+      process.env.PATH = saved;
+    }
+  });
+
+  test('tightenExisting makes older files owner-only and skips missing ones', async () => {
+    const tmp = await mkdtemp(join(tmpdir(), 'duet-'));
+    const state = join(tmp, 'state');
+    await mkdir(join(state, 'logs'), { recursive: true, mode: 0o755 });
+    await mkdir(join(tmp, 'conf'), { mode: 0o755 });
+    await writeFile(join(tmp, 'conf', 'config.json'), '{}', { mode: 0o644 });
+    await tightenExisting(state, join(tmp, 'conf', 'config.json'));
+    expect((await stat(join(state, 'logs'))).mode & 0o777).toBe(0o700);
+    expect((await stat(join(tmp, 'conf'))).mode & 0o777).toBe(0o700);
+    expect((await stat(join(tmp, 'conf', 'config.json'))).mode & 0o777).toBe(0o600);
   });
 
   test('loadConfig on missing file throws ConfigMissingError', async () => {

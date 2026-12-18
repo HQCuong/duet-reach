@@ -16,8 +16,9 @@ import { runOn } from './commands/on.js';
 import { runRule } from './commands/rule.js';
 import { runStatus } from './commands/status.js';
 import { loadConfig } from './config.js';
-import { DuetReachError, NoUserIdError, UsageError } from './errors.js';
-import { stateDir } from './paths.js';
+import { DuetReachError, NoUserIdError, UsageError, redactCredentials } from './errors.js';
+import { configPath, stateDir } from './paths.js';
+import { tightenExisting } from './private-fs.js';
 import { realRunner } from './runner.js';
 import { plistDir } from './state-layout.js';
 import { closest } from './suggest.js';
@@ -143,7 +144,9 @@ function commandFor(args: CliArgs, io: Io): Execution {
   const count = args.positionals.length;
   if (count < def.minArgs) throw new UsageError(`${args.command} needs a repo id.`);
   if (count > def.maxArgs) {
-    throw new UsageError(`Unexpected argument: ${args.positionals[def.maxArgs]}`);
+    throw new UsageError(
+      `Unexpected argument: ${redactCredentials(args.positionals[def.maxArgs] ?? '')}`,
+    );
   }
   if ('standalone' in def) return () => def.standalone(args, io);
   if ('diagnose' in def) return (buildCtx) => def.diagnose(buildCtx);
@@ -158,6 +161,7 @@ function currentUid(): number {
 
 async function realCtx(): Promise<Ctx> {
   const dir = stateDir();
+  await tightenExisting(dir, configPath());
   return {
     cfg: await loadConfig(),
     backend: new LaunchdBackend(realRunner, plistDir(dir), currentUid()),
