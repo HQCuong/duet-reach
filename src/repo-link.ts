@@ -17,7 +17,7 @@ export async function findByLink(link: string, repos: Repo[]): Promise<Repo> {
   }
   if (matches.length > 1) {
     throw new AmbiguousRepoError(
-      link,
+      key,
       matches.map((repo) => repo.id),
     );
   }

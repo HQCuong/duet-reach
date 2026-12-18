@@ -1,8 +1,9 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { dirname } from 'node:path';
+import { readFile } from 'node:fs/promises';
+import { dirname, isAbsolute } from 'node:path';
 import { isEnoent } from './errno.js';
 import { ConfigInvalidError, ConfigMissingError } from './errors.js';
 import { configPath, expandHome } from './paths.js';
+import { ensurePrivateDir, writePrivateFile } from './private-fs.js';
 import { validateRoots } from './roots.js';
 
 export interface Config {
@@ -51,6 +52,17 @@ function parseConfig(raw: string): Partial<Config> {
   return data as Partial<Config>;
 }
 
+// The server runs inside each repo, so a relative program or PATH entry would resolve there.
+function assertAbsolutePaths(cfg: Config): void {
+  if (typeof cfg.claudePath !== 'string' || !isAbsolute(cfg.claudePath)) {
+    throw new ConfigInvalidError('claudePath must be an absolute path.');
+  }
+  const entries = typeof cfg.env?.PATH === 'string' ? cfg.env.PATH.split(':') : [];
+  if (entries.some((dir) => !isAbsolute(dir))) {
+    throw new ConfigInvalidError('every env.PATH entry must be an absolute path.');
+  }
+}
+
 export async function loadConfig(path: string = configPath()): Promise<Config> {
   let raw: string;
   try {
@@ -62,10 +74,11 @@ export async function loadConfig(path: string = configPath()): Promise<Config> {
   const cfg = defaultConfig(parseConfig(raw));
   const roots = cfg.roots.map((root) => expandHome(root));
   validateRoots(roots);
+  assertAbsolutePaths(cfg);
   return { ...cfg, roots };
 }
 
 export async function saveConfig(cfg: Config, path: string = configPath()): Promise<void> {
-  await mkdir(dirname(path), { recursive: true });
-  await writeFile(path, `${JSON.stringify(cfg, null, 2)}\n`);
+  await ensurePrivateDir(dirname(path));
+  await writePrivateFile(path, `${JSON.stringify(cfg, null, 2)}\n`);
 }

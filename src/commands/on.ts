@@ -1,9 +1,9 @@
-import { mkdir } from 'node:fs/promises';
 import type { ServiceSpec } from '../backend/types.js';
 import { assertInsideRoots } from '../discover.js';
 import { LaunchctlError } from '../errors.js';
 import { rotateLog, tailLines, waitForConnected } from '../logfile.js';
 import type { LogInfo } from '../logparse.js';
+import { ensurePrivateDir } from '../private-fs.js';
 import { checkCap, checkClaude, checkPlatform, checkTrust } from '../preflight.js';
 import { buildSpec } from '../service-spec.js';
 import { readSidecar, writeSidecar } from '../sidecar.js';
@@ -74,7 +74,7 @@ function connected({ id, spec, warnings }: Launch, info: LogInfo, pid?: number):
 
 async function launch(ctx: Ctx, run: Launch): Promise<Result> {
   const { id, spec } = run;
-  await mkdir(logsDir(ctx.stateDir), { recursive: true });
+  await ensurePrivateDir(logsDir(ctx.stateDir));
   await rotateLog(spec.logPath);
   await writeSidecar(ctx.stateDir, spec.label, { id, path: spec.cwd });
   try {

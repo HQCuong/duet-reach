@@ -1,4 +1,5 @@
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { readFile, rm } from 'node:fs/promises';
+import { ensurePrivateDir, writePrivateFile } from './private-fs.js';
 import { servicesDir, sidecarPath } from './state-layout.js';
 
 export interface Sidecar {
@@ -12,8 +13,8 @@ function isSidecar(value: unknown): value is Sidecar {
 }
 
 export async function writeSidecar(stateDir: string, label: string, data: Sidecar): Promise<void> {
-  await mkdir(servicesDir(stateDir), { recursive: true });
-  await writeFile(sidecarPath(stateDir, label), `${JSON.stringify(data)}\n`);
+  await ensurePrivateDir(servicesDir(stateDir));
+  await writePrivateFile(sidecarPath(stateDir, label), `${JSON.stringify(data)}\n`);
 }
 
 export async function readSidecar(stateDir: string, label: string): Promise<Sidecar | undefined> {

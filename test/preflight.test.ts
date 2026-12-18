@@ -82,23 +82,20 @@ describe('checkTrust', () => {
     expect((await checkTrust(repo, path)).ok).toBe(false);
   });
 
-  test('warns on malformed JSON without leaking content', async () => {
+  test('fails on malformed JSON without leaking content', async () => {
     const path = await claudeJson('{ secret-token');
     const check = await checkTrust(repo, path);
-    expect(check).toMatchObject({ ok: true, warn: true });
+    expect(check).toMatchObject({ ok: false });
     expect(check.message).not.toContain('secret-token');
   });
 
-  test('warns when the file is unreadable', async () => {
-    expect(await checkTrust(repo, join(tmp, 'missing.json'))).toMatchObject({
-      ok: true,
-      warn: true,
-    });
+  test('fails when the file is unreadable', async () => {
+    expect(await checkTrust(repo, join(tmp, 'missing.json'))).toMatchObject({ ok: false });
   });
 
-  test('warns when projects is not an object', async () => {
+  test('fails when projects is not an object', async () => {
     const path = await claudeJson(JSON.stringify({ projects: 'x' }));
-    expect(await checkTrust(repo, path)).toMatchObject({ ok: true, warn: true });
+    expect(await checkTrust(repo, path)).toMatchObject({ ok: false });
   });
 });
 

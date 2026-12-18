@@ -1,4 +1,4 @@
-import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { appendFile, mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
@@ -59,13 +59,27 @@ describe('on', () => {
     expect(spec?.logPath).toBe(join(f.stateDir, 'logs', `${f.appLabel}.log`));
   });
 
-  test('echoes an unverifiable trust warning', async () => {
+  test('refuses when trust cannot be verified', async () => {
     f.connectOnStart();
     await writeFile(f.claudeJsonPath, 'not json');
     const r = await runOn(f.ctx(), { id: 'app' });
-    expect(r.ok).toBe(true);
-    expect(r.data).toMatchObject({ warnings: [expect.stringContaining('Could not verify')] });
+    expect(r.ok).toBe(false);
     expect(r.text).toContain('Could not verify');
+    expect(f.fake.calls.filter((c) => c.startsWith('start:'))).toHaveLength(0);
+  });
+
+  test('keeps state files private to the owner', async () => {
+    f.connectOnStart();
+    await f.trust(f.appPath);
+    expect((await runOn(f.ctx(), { id: 'app' })).ok).toBe(true);
+    expect((await stat(join(f.stateDir, 'logs'))).mode & 0o777).toBe(0o700);
+    expect((await stat(join(f.stateDir, 'services'))).mode & 0o777).toBe(0o700);
+  });
+
+  test('an unknown query never echoes credentials', async () => {
+    await expect(runOn(f.ctx(), { id: 'git+https://me:SECRET@host/x' })).rejects.toThrow(
+      'No repo matches "git+https://***@host/x"',
+    );
   });
 
   test('rotates the previous log so old Connected lines do not count', async () => {

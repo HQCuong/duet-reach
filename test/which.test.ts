@@ -30,6 +30,19 @@ describe('which', () => {
     expect(await which('tool', undefined)).toBeUndefined();
   });
 
+  test('skips relative PATH entries', async () => {
+    await mkdir(join(f.tmp, 'bin'));
+    await writeFile(join(f.tmp, 'bin', 'tool'), '');
+    await chmod(join(f.tmp, 'bin', 'tool'), 0o755);
+    const cwd = process.cwd();
+    process.chdir(f.tmp);
+    try {
+      expect(await which('tool', 'bin:.')).toBeUndefined();
+    } finally {
+      process.chdir(cwd);
+    }
+  });
+
   test('keeps a symlink path unresolved', async () => {
     await symlink(f.claudePath, join(f.tmp, 'link'));
     expect(await which('link', f.tmp)).toBe(join(f.tmp, 'link'));

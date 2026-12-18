@@ -49,7 +49,7 @@ export function trustCheck(result: TrustLookup, repoPath: string): Check {
       message: `Run \`claude\` once in ${repoPath} and accept the trust prompt.`,
     };
   }
-  return { name: 'trust', ok: true, warn: true, message: TRUST_UNKNOWN_MESSAGE };
+  return { name: 'trust', ok: false, message: TRUST_UNKNOWN_MESSAGE };
 }
 
 export async function checkTrust(

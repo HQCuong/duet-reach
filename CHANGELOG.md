@@ -13,6 +13,18 @@ releases may include breaking changes, which are always called out below.
   back to a cloud session only when the entry-point session can't be reached, with a one-line
   reason.
 
+### Security
+
+- An ambiguous link no longer echoes the raw link, which may carry a token; it names the
+  normalised remote instead. An unknown query masks any `user:token@` part.
+- `on` now refuses when the trust prompt can't be verified (unreadable or unexpected
+  `~/.claude.json`), instead of warning and starting. `doctor` reports this as a failure.
+- `init` ignores relative `PATH` entries when looking for `claude` and `node`, and the config must
+  use an absolute `claudePath` and absolute `env.PATH` entries. A relative entry would resolve
+  inside each repo the server runs in.
+- The config, plists, sidecars and logs folder are created owner-only (`0700` folders, `0600`
+  files), and existing ones are tightened on the next write.
+
 ### Added
 
 - README troubleshooting: what to do when Duet shows the entry-point session as not connected after

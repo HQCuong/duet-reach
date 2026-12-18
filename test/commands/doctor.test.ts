@@ -72,13 +72,13 @@ describe('doctor', () => {
     expect(r.text).toContain('Could not verify the trust prompt');
   });
 
-  test('all trusted is a plain ok; unreadable file warns', async () => {
+  test('all trusted is a plain ok; unreadable file fails', async () => {
     await f.trust(f.appPath, f.webPath, join(f.root, 'y/web'));
     let r = await runDoctor(f.ctx(), {});
     expect(r.text).toContain('All 3 repos are trusted');
     await writeFile(f.claudeJsonPath, 'garbage');
     r = await runDoctor(f.ctx(), {});
-    expect(r.ok).toBe(true);
+    expect(r.ok).toBe(false);
     expect(r.text).toContain('Could not verify the trust prompt');
   });
 

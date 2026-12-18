@@ -78,6 +78,14 @@ describe('repo links', () => {
     );
   });
 
+  test('an ambiguous link never echoes credentials', async () => {
+    await setRemotes(join(f.root, 'y/web'), { origin: 'https://github.com/org/web' });
+    const link = 'https://x-access-token:SECRET@github.com/org/web/pull/1';
+    const error = await findRepo(f.ctx(), link).catch((e: Error) => e);
+    expect(String(error)).toContain('"github.com/org/web" matches several repos');
+    expect(String(error)).not.toContain('SECRET');
+  });
+
   test('a repo without a readable config is skipped', async () => {
     const config = join(f.root, 'y/web/.git/config');
     await rm(config, { force: true });

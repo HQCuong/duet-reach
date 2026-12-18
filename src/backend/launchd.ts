@@ -1,7 +1,8 @@
-import { mkdir, readdir, rm, writeFile } from 'node:fs/promises';
+import { readdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { isEnoent } from '../errno.js';
 import { LaunchctlError } from '../errors.js';
+import { ensurePrivateDir, writePrivateFile } from '../private-fs.js';
 import type { Runner } from '../runner.js';
 import { LABEL_PREFIX } from './label.js';
 import { parseLaunchctlPrint } from './launchctl-print.js';
@@ -31,8 +32,8 @@ export class LaunchdBackend implements Backend {
 
   async start(spec: ServiceSpec): Promise<void> {
     const file = this.plistPath(spec.label);
-    await mkdir(this.plistDir, { recursive: true });
-    await writeFile(file, renderPlist(spec));
+    await ensurePrivateDir(this.plistDir);
+    await writePrivateFile(file, renderPlist(spec));
     const result = await this.launchctl(['bootstrap', `gui/${this.uid}`, file]);
     if (result.code !== 0) throw new LaunchctlError('bootstrap', result.code, result.stderr);
   }

@@ -1,4 +1,4 @@
-import { mkdtemp, writeFile } from 'node:fs/promises';
+import { mkdtemp, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
@@ -42,6 +42,23 @@ describe('config', () => {
     const loaded = await loadConfig(path);
     expect(loaded.roots).toEqual([`${process.env.HOME}/a`]);
     expect({ ...loaded, roots: cfg.roots }).toEqual(cfg);
+  });
+
+  test('saveConfig makes the file and its folder owner-only', async () => {
+    const dir = join(await mkdtemp(join(tmpdir(), 'duet-')), 'nested');
+    await saveConfig(defaultConfig({ roots: ['/r'], claudePath: '/c' }), join(dir, 'config.json'));
+    expect((await stat(dir)).mode & 0o777).toBe(0o700);
+    expect((await stat(join(dir, 'config.json'))).mode & 0o777).toBe(0o600);
+  });
+
+  test('loadConfig rejects a relative claudePath or PATH entry', async () => {
+    const path = join(await mkdtemp(join(tmpdir(), 'duet-')), 'config.json');
+    const env = { PATH: '/usr/bin', HOME: '/h' };
+    await writeFile(path, JSON.stringify({ roots: ['/r'], claudePath: 'claude', env }));
+    await expect(loadConfig(path)).rejects.toThrow('claudePath must be an absolute path');
+    const relEnv = { PATH: '.:/usr/bin', HOME: '/h' };
+    await writeFile(path, JSON.stringify({ roots: ['/r'], claudePath: '/c', env: relEnv }));
+    await expect(loadConfig(path)).rejects.toThrow('env.PATH entry must be an absolute path');
   });
 
   test('loadConfig on missing file throws ConfigMissingError', async () => {

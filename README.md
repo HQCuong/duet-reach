@@ -354,6 +354,11 @@ account offers Remote Control's trusted-devices setting, turn it on (see the
   only then a suffix across both, so `foo` never stops a running `x/foo` when a repo with id `foo`
   exists.
 - The repo's real path (symlinks resolved) must sit inside a configured root.
+- `on` refuses when it can't confirm the trust prompt was accepted (for example, an unreadable
+  `~/.claude.json`).
+- `claudePath` and every `env.PATH` entry in the config must be absolute, since each server runs
+  inside its repo.
+- The config, plists, sidecars and logs folder are owner-only (folders `0700`, files `0600`).
 - Child processes are started with a fixed argument list and no shell.
 - No network listener and no port are opened.
 - launchd plists live in the tool's state folder (`~/.local/state/duet-reach/`), never in

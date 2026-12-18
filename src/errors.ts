@@ -11,9 +11,16 @@ export class ConfigMissingError extends DuetReachError {
   }
 }
 
+// Masks "user:token@" in anything URL-shaped, so a query never echoes credentials.
+function redactCredentials(text: string): string {
+  return text.replace(/\/\/[^/@\s]*@/g, '//***@');
+}
+
 export class UnknownRepoError extends DuetReachError {
   constructor(query: string) {
-    super(`No repo matches "${query}". Run "duet-reach list" to see available ids.`);
+    super(
+      `No repo matches "${redactCredentials(query)}". Run "duet-reach list" to see available ids.`,
+    );
   }
 }
 

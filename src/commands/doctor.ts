@@ -40,7 +40,7 @@ const LISTED_IDS = 3;
 async function allReposTrustCheck(ctx: Ctx, trust: Trust): Promise<Check> {
   const { repos } = await scanRoots(ctx.cfg.roots, ctx.cfg.depth);
   if (trust(repos[0]?.path ?? '') === 'unknown') {
-    return { name: 'trust-all', ok: true, warn: true, message: TRUST_UNKNOWN_MESSAGE };
+    return { name: 'trust-all', ok: false, message: TRUST_UNKNOWN_MESSAGE };
   }
   if (repos.length === 0) {
     return { name: 'trust-all', ok: true, message: 'No repos found to check.' };
