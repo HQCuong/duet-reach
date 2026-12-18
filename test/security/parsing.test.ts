@@ -1,8 +1,8 @@
 import { execFileSync } from 'node:child_process';
-import { mkdir, mkdtemp, rm, truncate, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, open, rm, truncate, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { runRule } from '../../src/commands/rule.js';
 import { loadConfig } from '../../src/config.js';
 import { ConfigInvalidError, UsageError } from '../../src/errors.js';
@@ -36,9 +36,18 @@ describe('.git/config is only read when it is a small regular file', () => {
     expect(await readRemotes(tmp)).toEqual([]);
   });
 
-  test('a symlink to a device is skipped without hanging', async () => {
+  test('a symlink to a device is skipped without reading it', async () => {
     execFileSync('ln', ['-s', '/dev/zero', config()]);
-    expect(await readRemotes(tmp)).toEqual([]);
+    const probe = await open(__filename, 'r');
+    const proto = Object.getPrototypeOf(probe) as { readFile: () => Promise<string> };
+    await probe.close();
+    const readFile = vi.spyOn(proto, 'readFile');
+    try {
+      expect(await readRemotes(tmp)).toEqual([]);
+      expect(readFile).not.toHaveBeenCalled();
+    } finally {
+      readFile.mockRestore();
+    }
   });
 
   test.skipIf(process.platform === 'win32')('a FIFO is skipped without hanging', async () => {

@@ -101,7 +101,11 @@ describe('tightenExisting', () => {
   });
 
   test('never throws', async () => {
-    await expect(tightenExisting('/nonexistent/x', '/etc/hosts')).resolves.toBeUndefined();
+    await expect(
+      tightenExisting('/nonexistent/x', '/nonexistent/c/config.json'),
+    ).resolves.toBeUndefined();
+    if (process.getuid?.() === 0) return;
+    await expect(tightenExisting('/var/root', '/System/Library/x.json')).resolves.toBeUndefined();
   });
 });
 

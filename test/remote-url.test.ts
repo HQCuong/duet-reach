@@ -30,6 +30,8 @@ describe('repoKey', () => {
   test.each([
     'https://user:secret@github.com/only',
     'https://github.com/only-owner',
+    'https://github.com/o?x/r',
+    'https://github.com/o#x/r',
     'git@github.com:',
     'not a url',
     '',

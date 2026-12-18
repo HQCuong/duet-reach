@@ -159,7 +159,7 @@ function currentUid(): number {
   return process.getuid();
 }
 
-async function realCtx(): Promise<Ctx> {
+export async function realCtx(): Promise<Ctx> {
   const dir = stateDir();
   await tightenExisting(dir, configPath());
   return {

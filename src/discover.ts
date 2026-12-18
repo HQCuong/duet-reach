@@ -42,11 +42,17 @@ async function readMarker(dir: string): Promise<{ worktree: boolean } | undefine
   }
 }
 
+// A control character (newline included) in a name could forge rows in text output or break a
+// plist, so such folders are never scanned.
+function isPlainName(name: string): boolean {
+  return !name.startsWith('.') && !SKIPPED_DIRS.has(name) && !/\p{Cc}/u.test(name);
+}
+
 async function subdirectories(dir: string): Promise<string[]> {
   try {
     const entries = await readdir(dir, { withFileTypes: true });
     return entries
-      .filter((e) => e.isDirectory() && !e.name.startsWith('.') && !SKIPPED_DIRS.has(e.name))
+      .filter((e) => e.isDirectory() && isPlainName(e.name))
       .map((e) => join(dir, e.name));
   } catch {
     return [];

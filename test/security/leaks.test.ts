@@ -70,6 +70,12 @@ describe('no output ever carries a secret from the input', () => {
   });
 });
 
+test('a failure never carries a stack trace', async () => {
+  for (const argv of [['on', 'nope'], ['bogus'], ['init', '--depth', 'x']]) {
+    expect(await output(...argv, '--json')).not.toMatch(/\n\s+at |\.ts:\d+/);
+  }
+});
+
 describe('~/.claude.json content never reaches output', () => {
   const CANARY = 'CANARY_7f3a';
   const files = {

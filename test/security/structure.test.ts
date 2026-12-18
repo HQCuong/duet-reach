@@ -13,9 +13,12 @@ async function sourceFiles(dir = 'src'): Promise<string[]> {
   return nested.flat().filter((file) => file.endsWith('.ts'));
 }
 
+// Comments are stripped, so prose such as "never in LaunchAgents" does not trip a guard.
+const code = (text: string) => text.replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, '');
+
 async function sources(): Promise<[string, string][]> {
   const files = await sourceFiles();
-  return Promise.all(files.map(async (file) => [file, await read(file)] as [string, string]));
+  return Promise.all(files.map(async (file) => [file, code(await read(file))] as [string, string]));
 }
 
 describe('source guards', () => {
@@ -23,12 +26,15 @@ describe('source guards', () => {
     for (const [file, text] of await sources()) {
       const imports = /child_process/.test(text);
       expect({ file, imports }).toEqual({ file, imports: file === 'src/runner.ts' });
-      expect({ file, shell: /\bshell\s*:/.test(text) }).toEqual({ file, shell: false });
+      expect({ file, shell: /\bshell\b\s*[:,}]/.test(text) }).toEqual({ file, shell: false });
     }
-    const imported = /import \{([^}]*)\} from 'node:child_process'/.exec(
-      await read('src/runner.ts'),
-    );
-    expect(imported?.[1]?.trim()).toBe('execFile');
+    const runner = await read('src/runner.ts');
+    const imported = [...runner.matchAll(/import (?:type )?\{([^}]*)\} from 'node:child_process'/g)]
+      .flatMap(([, names]) => (names ?? '').split(','))
+      .map((name) => name.trim().replace(/^type\s+/, ''))
+      .filter(Boolean);
+    expect(imported).toContain('execFile');
+    for (const name of imported) expect(name).not.toMatch(/^(exec|execSync|spawn|spawnSync|fork)$/);
   });
 
   test('launchctl is the only program run, with bootstrap, bootout or print', async () => {
@@ -80,6 +86,25 @@ describe('source guards', () => {
   });
 });
 
+// The lines of every run: step, inline or block, where a ${{ }} expression would be injected.
+function runScripts(yaml: string): string[] {
+  const lines: string[] = [];
+  let blockIndent = -1;
+  for (const line of yaml.split('\n')) {
+    const indent = line.search(/\S/);
+    if (blockIndent >= 0 && (indent > blockIndent || line.trim() === '')) {
+      lines.push(line);
+      continue;
+    }
+    blockIndent = -1;
+    const run = /^(\s*)(?:- )?run:\s*(.*)$/.exec(line);
+    if (!run) continue;
+    if (/^[|>]/.test(run[2] ?? '')) blockIndent = (run[1] ?? '').length;
+    else lines.push(line);
+  }
+  return lines;
+}
+
 describe('workflow guards', () => {
   const WORKFLOWS = ['.github/workflows/ci.yml', '.github/workflows/release.yml'];
 
@@ -95,7 +120,7 @@ describe('workflow guards', () => {
       const text = await read(path);
       expect(text).toMatch(/^permissions:\n {2}contents: read$/m);
       expect(text).not.toMatch(/pull_request_target/);
-      expect(text).not.toMatch(/run:[^\n]*\$\{\{/);
+      expect(runScripts(text).filter((line) => line.includes('${{'))).toEqual([]);
     },
   );
 

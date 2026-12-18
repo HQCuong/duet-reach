@@ -75,7 +75,11 @@ describe('config', () => {
   });
 
   test('tightenExisting never throws, even on a path it cannot change', async () => {
-    await expect(tightenExisting('/nonexistent/x', '/etc/hosts')).resolves.toBeUndefined();
+    await expect(
+      tightenExisting('/nonexistent/x', '/nonexistent/c/config.json'),
+    ).resolves.toBeUndefined();
+    if (process.getuid?.() === 0) return;
+    await expect(tightenExisting('/var/root', '/System/Library/x.json')).resolves.toBeUndefined();
   });
 
   test('loadConfig on missing file throws ConfigMissingError', async () => {
