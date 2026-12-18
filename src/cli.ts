@@ -129,7 +129,7 @@ const COMMANDS: Record<string, CommandDef> = {
 function unknownCommand(name: string): string {
   const guess = closest(name, Object.keys(COMMANDS));
   const hint = guess ? `. Did you mean "${guess}"?` : '';
-  return `Unknown command: ${name}${hint}\n\n${USAGE}`;
+  return `Unknown command: ${redactCredentials(name)}${hint}\n\n${USAGE}`;
 }
 
 function commandFor(args: CliArgs, io: Io): Execution {

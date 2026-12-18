@@ -83,7 +83,7 @@ describe('repo links', () => {
     const link = 'https://x-access-token:SECRET@github.com/org/web/pull/1';
     const error = await findRepo(f.ctx(), link).catch((e: Error) => e);
     expect(String(error)).toContain('"github.com/org/web" matches several repos');
-    expect(String(error)).not.toContain('SECRET');
+    expect(String(error)).not.toMatch(/secret/i);
   });
 
   test('an unmatched malformed link never echoes part of its password', async () => {

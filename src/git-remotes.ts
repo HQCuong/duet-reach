@@ -1,4 +1,5 @@
-import { readFile, stat } from 'node:fs/promises';
+import { constants } from 'node:fs';
+import { open } from 'node:fs/promises';
 import { join } from 'node:path';
 
 const SECTION = /^\s*\[([^\]]+)\]/;
@@ -23,13 +24,19 @@ export function remoteUrls(config: string): string[] {
 }
 
 // Only a regular, small file is read, so a FIFO or device in place of the config cannot hang the
-// lookup.
+// lookup. Opened non-blocking and checked through the same handle, so it cannot be swapped between
+// the check and the read.
 export async function readRemotes(repoPath: string): Promise<string[]> {
   const file = join(repoPath, '.git', 'config');
   try {
-    const info = await stat(file);
-    if (!info.isFile() || info.size > MAX_CONFIG_BYTES) return [];
-    return remoteUrls(await readFile(file, 'utf8'));
+    const handle = await open(file, constants.O_RDONLY | constants.O_NONBLOCK);
+    try {
+      const info = await handle.stat();
+      if (!info.isFile() || info.size > MAX_CONFIG_BYTES) return [];
+      return remoteUrls(await handle.readFile('utf8'));
+    } finally {
+      await handle.close();
+    }
   } catch {
     return [];
   }

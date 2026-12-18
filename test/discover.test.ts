@@ -106,11 +106,7 @@ describe('scanRoots', () => {
   test('a .git that is a FIFO does not hang and counts as a plain repo', async () => {
     const dir = join(root, 'weird');
     await mkdir(dir);
-    try {
-      execFileSync('mkfifo', [join(dir, '.git')]);
-    } catch {
-      return;
-    }
+    execFileSync('mkfifo', [join(dir, '.git')]);
     const { repos } = await scanRoots([root], 3);
     expect(repos.map((r) => [r.id, r.worktree])).toEqual([[`${base}/weird`, false]]);
   });

@@ -11,9 +11,10 @@ export class ConfigMissingError extends DuetReachError {
   }
 }
 
-// Masks everything up to the last "@", so a query never echoes "user:token@".
+// Masks userinfo (through the last "@", plain or %40) and any query or fragment, where tokens
+// also travel, so user input is never echoed with a credential.
 export function redactCredentials(text: string): string {
-  return text.replace(/^[\s\S]*@/, '***@');
+  return text.replace(/^[\s\S]*(?:@|%40)/i, '***@').replace(/[?#][\s\S]*$/, '?***');
 }
 
 export class UnknownRepoError extends DuetReachError {
@@ -24,10 +25,12 @@ export class UnknownRepoError extends DuetReachError {
   }
 }
 
-// Takes the normalised key, never the raw link, which may carry credentials.
+// Takes the normalised key, never the raw link; a key a malformed link could have filled with a
+// credential is left out.
 export class NoRemoteMatchError extends DuetReachError {
   constructor(key?: string) {
-    const what = key ? `${key} as a remote` : 'a remote matching that link';
+    const what =
+      key && redactCredentials(key) === key ? `${key} as a remote` : 'a remote matching that link';
     super(`No repo under your roots has ${what}. Run "duet-reach list" to see available ids.`);
   }
 }

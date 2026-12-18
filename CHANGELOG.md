@@ -7,6 +7,22 @@ releases may include breaking changes, which are always called out below.
 
 ## [Unreleased]
 
+### Security
+
+- An unknown command, a stray argument or a bad `--depth` value no longer echoes a credential.
+  Redaction also covers `%40`, query strings and fragments, and a link whose owner part carries a
+  query no longer matches.
+- Config values of the wrong type (for example a non-numeric `cap`, which turned the cap off) are
+  refused with a clear message.
+- Very long repo ids no longer crash `on` and `status`: the label is capped in length.
+- `.git/config` is opened once, non-blocking, and checked through the same handle.
+
+### Added
+
+- A security test suite (`test/security/`): no secret in any output for every command and
+  position, hostile ids and folder names, root containment inside `on`, owner-only files, trust
+  edge cases, plist and label properties, and guards on the source, the package and the workflows.
+
 ## [0.3.2] - 2026-12-18
 
 ### Changed

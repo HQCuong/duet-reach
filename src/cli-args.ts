@@ -1,5 +1,5 @@
 import { parseArgs } from 'node:util';
-import { UsageError } from './errors.js';
+import { UsageError, redactCredentials } from './errors.js';
 
 export interface CliArgs {
   command?: string;
@@ -37,7 +37,9 @@ const GLOBAL_FLAGS = new Set(['json', 'help', 'version']);
 function parseDepth(value: string | undefined): number | undefined {
   if (value === undefined) return undefined;
   if (!/^\d+$/.test(value) || Number(value) < 1) {
-    throw new UsageError(`--depth must be a positive whole number, got "${value}".`);
+    throw new UsageError(
+      `--depth must be a positive whole number, got "${redactCredentials(value)}".`,
+    );
   }
   return Number(value);
 }

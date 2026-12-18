@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { dirname, isAbsolute } from 'node:path';
+import { checkFieldTypes } from './config-check.js';
 import { isEnoent } from './errno.js';
 import { ConfigInvalidError, ConfigMissingError } from './errors.js';
 import { configPath, expandHome } from './paths.js';
@@ -56,6 +57,7 @@ function parseConfig(raw: string): Partial<Config> {
   if (roots !== undefined && !isStringArray(roots)) {
     throw new ConfigInvalidError('roots must be a list of folder paths.');
   }
+  checkFieldTypes(data as Record<string, unknown>);
   return data as Partial<Config>;
 }
 

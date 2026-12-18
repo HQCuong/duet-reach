@@ -2,7 +2,7 @@ const LINK_PREFIXES = ['https://', 'http://', 'ssh://', 'git@', 'github.com/', '
 const HOST_ALIASES: Record<string, string> = { 'ssh.github.com': 'github.com' };
 
 // scheme? host :port? then ":" or "/" then owner/repo, ignoring anything after.
-const REPO_ADDRESS = /^(?:[a-z+]+:\/\/)?([^/:\s@]+)(?::\d+)?[:/]([^/\s@]+)\/([^/\s#?@]+)/i;
+const REPO_ADDRESS = /^(?:[a-z+]+:\/\/)?([^/:\s@]+)(?::\d+)?[:/]([^/\s@?#]+)\/([^/\s#?@]+)/i;
 
 export function isLink(query: string): boolean {
   const lower = query.toLowerCase();
