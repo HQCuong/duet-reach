@@ -7,6 +7,8 @@ releases may include breaking changes, which are always called out below.
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-18
+
 ### Changed
 
 - `duet-reach rule` and the README rule are down to three lines. They put the Mac first and fall
