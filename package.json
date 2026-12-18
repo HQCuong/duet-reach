@@ -1,6 +1,6 @@
 {
   "name": "duet-reach",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "description": "Turn claude remote-control servers on and off per repo on macOS, via launchd",
   "author": "HQCuong",
   "homepage": "https://github.com/HQCuong/duet-reach#readme",

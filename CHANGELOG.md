@@ -7,6 +7,8 @@ releases may include breaking changes, which are always called out below.
 
 ## [Unreleased]
 
+## [0.3.3] - 2026-12-18
+
 ### Security
 
 - An unknown command, a stray argument or a bad `--depth` value no longer echoes a credential.
