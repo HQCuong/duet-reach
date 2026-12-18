@@ -17,8 +17,8 @@ releases may include breaking changes, which are always called out below.
 - Very long repo ids no longer crash `on` and `status`: the label is capped in length. An id whose
   label part is over 100 characters gets a new label, so a server already running under the old one
   is not seen by `on`; stop it first with `duet-reach off --all`.
-- Folders whose names hold control characters (a newline, for example) are no longer scanned, so
-  they cannot forge rows in `list` output.
+- Folders whose names hold control characters, line separators or bidi overrides are no longer
+  scanned, and such roots are refused, so they cannot forge or reorder rows in `list` output.
 - `.git/config` is opened once, non-blocking, and checked through the same handle.
 
 ### Added

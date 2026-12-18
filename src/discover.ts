@@ -3,6 +3,7 @@ import { join, sep } from 'node:path';
 import { OutsideRootsError } from './errors.js';
 import { repoId } from './repo-id.js';
 import type { Repo } from './repo-id.js';
+import { hasUnsafeText } from './unsafe-text.js';
 
 export { resolveId } from './repo-id.js';
 export type { Repo } from './repo-id.js';
@@ -42,10 +43,8 @@ async function readMarker(dir: string): Promise<{ worktree: boolean } | undefine
   }
 }
 
-// A control character (newline included) in a name could forge rows in text output or break a
-// plist, so such folders are never scanned.
 function isPlainName(name: string): boolean {
-  return !name.startsWith('.') && !SKIPPED_DIRS.has(name) && !/\p{Cc}/u.test(name);
+  return !name.startsWith('.') && !SKIPPED_DIRS.has(name) && !hasUnsafeText(name);
 }
 
 async function subdirectories(dir: string): Promise<string[]> {

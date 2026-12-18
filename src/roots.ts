@@ -1,5 +1,6 @@
 import { basename, isAbsolute } from 'node:path';
 import { ConfigInvalidError } from './errors.js';
+import { hasUnsafeText } from './unsafe-text.js';
 
 function sameNameRoots(roots: string[]): [string, string] | undefined {
   const byName = new Map<string, string>();
@@ -16,6 +17,10 @@ export function validateRoots(roots: string[]): void {
   const relative = roots.find((root) => !isAbsolute(root));
   if (relative !== undefined) {
     throw new ConfigInvalidError(`root "${relative}" is not an absolute path.`);
+  }
+  const unsafe = roots.find(hasUnsafeText);
+  if (unsafe !== undefined) {
+    throw new ConfigInvalidError(`root ${JSON.stringify(unsafe)} holds a control character.`);
   }
   const clash = sameNameRoots(roots);
   if (clash) {

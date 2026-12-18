@@ -6,19 +6,26 @@ import { realCtx } from '../../src/cli.js';
 import { runDoctor } from '../../src/commands/doctor.js';
 import { runList } from '../../src/commands/list.js';
 import { scanRoots } from '../../src/discover.js';
+import { ConfigInvalidError } from '../../src/errors.js';
+import { validateRoots } from '../../src/roots.js';
 import { createFixture } from '../commands/fixture.js';
 import type { Fixture } from '../commands/fixture.js';
 
 describe('every command tightens what older versions left open', () => {
   let tmp: string;
-  const saved = { ...process.env };
+  const saved = { state: process.env.XDG_STATE_HOME, config: process.env.XDG_CONFIG_HOME };
+  const restore = (key: string, value: string | undefined) => {
+    if (value === undefined) delete process.env[key];
+    else process.env[key] = value;
+  };
   beforeEach(async () => {
     tmp = await mkdtemp(join(tmpdir(), 'duet-wiring-'));
     process.env.XDG_STATE_HOME = join(tmp, 'state');
     process.env.XDG_CONFIG_HOME = join(tmp, 'config');
   });
   afterEach(async () => {
-    process.env = { ...saved };
+    restore('XDG_STATE_HOME', saved.state);
+    restore('XDG_CONFIG_HOME', saved.config);
     await rm(tmp, { recursive: true, force: true });
   });
 
@@ -40,6 +47,24 @@ describe('every command tightens what older versions left open', () => {
   });
 });
 
+test.each(['café', 'cafe\u0301', 'rocket 🚀', 'zw\u200Bsp', 'nb\u00A0sp', 'family 👨\u200D👩'])(
+  'a folder named %j is still scanned',
+  async (name) => {
+    const f = await createFixture();
+    try {
+      await mkdir(join(f.root, 'ok', name, '.git'), { recursive: true });
+      const { repos } = await scanRoots([f.root], 3);
+      expect(repos.map((repo) => repo.id)).toContain(`root/ok/${name}`);
+    } finally {
+      await f.cleanup();
+    }
+  },
+);
+
+test('a root holding a control character is refused', () => {
+  expect(() => validateRoots(['/Users/x/ro\nFAKE'])).toThrow(ConfigInvalidError);
+});
+
 describe('fixture-based guards', () => {
   let f: Fixture;
   beforeEach(async () => {
@@ -57,16 +82,21 @@ describe('fixture-based guards', () => {
     expect(r.text).toContain('duet-reach init --yes');
   });
 
-  test.each(['a\nFAKE  on  trusted', 'tab\there', 'bell\u0007', 'nul-ish\u0001'])(
-    'a folder named %j is never scanned',
-    async (name) => {
-      await mkdir(join(f.root, 'odd', name, '.git'), { recursive: true });
-      const { repos } = await scanRoots([f.root], 3);
-      expect(repos.map((repo) => repo.id).filter((id) => id.includes('odd'))).toEqual([]);
-      const r = await runList(f.ctx(), {});
-      expect(r.text).not.toContain('FAKE');
-    },
-  );
+  test.each([
+    'a\nFAKE  on  trusted',
+    'tab\there',
+    'bell\u0007',
+    'nul-ish\u0001',
+    'next-line\u0085',
+    'line-sep\u2028x',
+    'rtl\u202Egnp.exe',
+  ])('a folder named %j is never scanned', async (name) => {
+    await mkdir(join(f.root, 'odd', name, '.git'), { recursive: true });
+    const { repos } = await scanRoots([f.root], 3);
+    expect(repos.map((repo) => repo.id).filter((id) => id.includes('odd'))).toEqual([]);
+    const r = await runList(f.ctx(), {});
+    expect(r.text).not.toContain('FAKE');
+  });
 
   test('only the first 4 KiB of a .git file is read', async () => {
     const dir = join(f.root, 'big');
