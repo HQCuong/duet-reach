@@ -74,6 +74,10 @@ describe('config', () => {
     expect((await stat(join(tmp, 'conf', 'config.json'))).mode & 0o777).toBe(0o600);
   });
 
+  test('tightenExisting never throws, even on a path it cannot change', async () => {
+    await expect(tightenExisting('/nonexistent/x', '/etc/hosts')).resolves.toBeUndefined();
+  });
+
   test('loadConfig on missing file throws ConfigMissingError', async () => {
     const path = join(await mkdtemp(join(tmpdir(), 'duet-')), 'none.json');
     await expect(loadConfig(path)).rejects.toBeInstanceOf(ConfigMissingError);

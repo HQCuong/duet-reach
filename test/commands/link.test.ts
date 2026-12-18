@@ -86,6 +86,14 @@ describe('repo links', () => {
     expect(String(error)).not.toContain('SECRET');
   });
 
+  test('an unmatched malformed link never echoes part of its password', async () => {
+    const error = await findRepo(f.ctx(), 'https://u:to/SECRET@github.com/x/y').catch(
+      (e: Error) => e,
+    );
+    expect(String(error)).toContain('a remote matching that link');
+    expect(String(error)).not.toMatch(/secret/i);
+  });
+
   test('a repo without a readable config is skipped', async () => {
     const config = join(f.root, 'y/web/.git/config');
     await rm(config, { force: true });

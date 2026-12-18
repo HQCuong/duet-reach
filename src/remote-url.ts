@@ -9,12 +9,13 @@ export function isLink(query: string): boolean {
   return LINK_PREFIXES.some((prefix) => lower.startsWith(prefix));
 }
 
-// Userinfo ends at the last "@", even when a password holds "/" or "@".
+// Userinfo is whatever precedes the last "@" before the first "/" (a password may hold "@").
 function withoutUserinfo(input: string): string {
-  const at = input.lastIndexOf('@');
-  if (at < 0) return input;
   const scheme = /^[a-z+]+:\/\//i.exec(input)?.[0] ?? '';
-  return scheme + input.slice(at + 1);
+  const rest = input.slice(scheme.length);
+  const slash = rest.indexOf('/');
+  const at = rest.lastIndexOf('@', slash < 0 ? rest.length : slash);
+  return scheme + rest.slice(at + 1);
 }
 
 // "host/owner/repo" in lower case, from a web link or a git remote address.

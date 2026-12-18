@@ -13,7 +13,7 @@ export class ConfigMissingError extends DuetReachError {
 
 // Masks everything up to the last "@", so a query never echoes "user:token@".
 export function redactCredentials(text: string): string {
-  return text.replace(/^(\S*?\/\/)?\S*@/, '$1***@');
+  return text.replace(/^[\s\S]*@/, '***@');
 }
 
 export class UnknownRepoError extends DuetReachError {

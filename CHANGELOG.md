@@ -16,8 +16,9 @@ releases may include breaking changes, which are always called out below.
 ### Security
 
 - Errors no longer echo credentials. An ambiguous link names the normalised remote, and any query
-  or stray argument is shown with everything up to its last `@` masked. Userinfo is dropped before
-  a link is matched, even when the password holds `/` or `@`.
+  or stray argument is shown with everything up to its last `@` masked. Userinfo (up to the last
+  `@` before the first `/`) is dropped before a link is matched, so a `@` later in the link, such as
+  `@scope` in a path, still finds the right repo.
 - `on` now refuses when the trust prompt can't be verified (unreadable or unexpected
   `~/.claude.json`), instead of warning and starting. `doctor` reports this as a failure.
 - `init` ignores relative `PATH` entries when looking for `claude` and `node`. `on` and `doctor`

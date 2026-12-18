@@ -21,6 +21,6 @@ export async function findByLink(link: string, repos: Repo[]): Promise<Repo> {
       matches.map((repo) => repo.id),
     );
   }
-  if (!matches[0]) throw new NoRemoteMatchError(key);
+  if (!matches[0]) throw new NoRemoteMatchError(link.includes('@') ? undefined : key);
   return matches[0];
 }

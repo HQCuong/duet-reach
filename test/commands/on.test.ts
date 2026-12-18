@@ -78,7 +78,7 @@ describe('on', () => {
 
   test('an unknown query never echoes credentials', async () => {
     await expect(runOn(f.ctx(), { id: 'git+https://me:SECRET@host/x' })).rejects.toThrow(
-      'No repo matches "git+https://***@host/x"',
+      'No repo matches "***@host/x"',
     );
   });
 

@@ -1,6 +1,5 @@
 import { chmod, mkdir, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
-import { isEnoent } from './errno.js';
 import { logsDir, plistDir, servicesDir } from './state-layout.js';
 
 // Owner-only: these files hold repo paths, session URLs and environment ids.
@@ -15,19 +14,16 @@ export async function writePrivateFile(path: string, content: string): Promise<v
   await chmod(path, 0o600);
 }
 
-async function chmodIfPresent(path: string, mode: number): Promise<void> {
-  try {
-    await chmod(path, mode);
-  } catch (error) {
-    if (!isEnoent(error)) throw error;
-  }
+// Best effort: a missing or foreign-owned path must never block a command such as `off`.
+async function tryChmod(path: string, mode: number): Promise<void> {
+  await chmod(path, mode).catch(() => undefined);
 }
 
 // Tightens what older versions created with default modes, on every command.
 export async function tightenExisting(stateDir: string, configFile: string): Promise<void> {
   const dirs = [stateDir, plistDir(stateDir), logsDir(stateDir), servicesDir(stateDir)];
   await Promise.all([
-    ...[...dirs, dirname(configFile)].map((dir) => chmodIfPresent(dir, 0o700)),
-    chmodIfPresent(configFile, 0o600),
+    ...[...dirs, dirname(configFile)].map((dir) => tryChmod(dir, 0o700)),
+    tryChmod(configFile, 0o600),
   ]);
 }

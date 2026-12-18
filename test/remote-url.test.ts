@@ -17,9 +17,12 @@ describe('repoKey', () => {
     ['https://www.github.com/a/b', 'github.com/a/b'],
     ['ssh://git@ssh.github.com:443/a/b.git', 'github.com/a/b'],
     ['https://user:token@github.com/a/b', 'github.com/a/b'],
-    ['https://user:to/SECRET@github.com/o/r', 'github.com/o/r'],
     ['https://user:p@SECRET@github.com/o/r', 'github.com/o/r'],
     ['oauth2:SECRET@gitlab.com:o/r', 'gitlab.com/o/r'],
+    ['https://github.com/o/r/blob/main/a@b.md', 'github.com/o/r'],
+    ['https://github.com/o/r/tree/v1@2', 'github.com/o/r'],
+    ['https://github.com/o/r/tree/main/packages/@scope/pkg/src', 'github.com/o/r'],
+    ['https://github.com/good/repo/tree/x@github.com/evil/repo', 'github.com/good/repo'],
   ])('%s -> %s', (input, key) => {
     expect(repoKey(input)).toBe(key);
   });
