@@ -56,16 +56,15 @@ npm run format   # prettier --write
 npm link         # optional: put your build on the PATH as `duet-reach`
 ```
 
-| Path                                                | What it is                                                                      |
-| --------------------------------------------------- | ------------------------------------------------------------------------------- |
-| `src/cli.ts`, `src/cli-args.ts`                     | Argument parsing, the command table, output (`--json` or text), exit codes.     |
-| `src/commands/`                                     | One file per command (`run<Name>(ctx, args)`) plus small shared helpers.        |
-| `src/backend/`                                      | The `Backend` interface, the launchd implementation and an in-memory fake.      |
-| `src/discover.ts`, `src/repo-id.ts`, `src/roots.ts` | Finding repos under the roots, ids, root rules.                                 |
-| `src/logparse.ts`, `src/logfile.ts`                 | Reading server state from its log: pure parsing vs. file access.                |
-| `src/preflight.ts`                                  | Checks run before `on` and by `doctor`.                                         |
-| `test/`                                             | Mirrors `src/`; `test/fixtures/` holds real server logs and `launchctl` output. |
-| `docs/superpowers/`                                 | The original design spec and implementation plan.                               |
+| Path                                                | What it is                                                                        |
+| --------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `src/cli.ts`, `src/cli-args.ts`                     | Argument parsing, the command table, output (`--json` or text), exit codes.       |
+| `src/commands/`                                     | One file per command (`run<Name>(ctx, args)`) plus small shared helpers.          |
+| `src/backend/`                                      | The `Backend` interface, the launchd implementation and an in-memory fake.        |
+| `src/discover.ts`, `src/repo-id.ts`, `src/roots.ts` | Finding repos under the roots, ids, root rules.                                   |
+| `src/logparse.ts`, `src/logfile.ts`                 | Reading server state from its log: pure parsing vs. file access.                  |
+| `src/preflight.ts`                                  | Checks run before `on` and by `doctor`.                                           |
+| `test/`                                             | Mirrors `src/`; `test/fixtures/` holds sample server logs and `launchctl` output. |
 
 ## Ground rules
 

@@ -369,9 +369,8 @@ To report a vulnerability, see [SECURITY.md](./SECURITY.md).
 
 - **Reboot or login:** everything is off. Nothing starts by itself.
 - **Crash:** launchd restarts the server and it reattaches the same session. A server that had been
-  running a while came back after about 3 s (observed in the owner's end-to-end test, 2026-12-15);
-  the 30 s throttle only applies when it crashes right after starting (design spike, see
-  `docs/superpowers/specs/2026-12-15-duet-reach-design.md` section 3).
+  running a while came back after about 3 s; the 30 s throttle only applies when it crashes right
+  after starting.
 - **Session ends:** the server stays up and shows `on (idle)`; Duet can open a new session in the
   repo without turning it on again.
 - **Start timeout:** if the server does not connect within 45 s, `on` stops it, removes it and

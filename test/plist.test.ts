@@ -17,14 +17,9 @@ const SPEC: ServiceSpec = {
 
 describe('labelFor', () => {
   test('is stable and collision-safe', () => {
-    const label = labelFor(
-      'acme/shop/shop-portal',
-      '/Users/x/acme/shop/shop-portal',
-    );
+    const label = labelFor('acme/shop/shop-portal', '/Users/x/acme/shop/shop-portal');
     expect(label).toMatch(/^dev\.duetreach\.acme-shop-shop-portal\.[0-9a-f]{8}$/);
-    expect(
-      labelFor('acme/shop/shop-portal', '/Users/x/acme/shop/shop-portal'),
-    ).toBe(label);
+    expect(labelFor('acme/shop/shop-portal', '/Users/x/acme/shop/shop-portal')).toBe(label);
     expect(labelFor('acme/shop/shop-portal', '/Users/y/other')).not.toBe(label);
   });
 
