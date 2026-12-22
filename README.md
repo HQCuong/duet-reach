@@ -290,12 +290,12 @@ other's way (for example by switching branches). Finish one before starting the 
 
 #### What has to keep running
 
-| Part                    | Keep it running?                | Notes                                                                                                                                                                                    |
-| ----------------------- | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `duet-reach` itself     | No                              | Each command runs for a few seconds and exits. Nothing of its own runs in the background.                                                                                                |
-| Repo servers            | No terminal needed              | launchd runs them, independent of any window, and restarts them after a crash. After a reboot they are all off.                                                                          |
-| The entry-point session | **Yes, in one terminal window** | Without it Duet has nobody to ask to turn a repo on. Closing the window, logging out or rebooting stops it; start it again afterwards.                                                   |
-| The Mac                 | Awake and logged in             | Claude Code's own help: "Keep this computer awake and this command running, or the session stops." Remote Control reconnects after sleep, but nothing is reachable while the Mac sleeps. |
+| Part                    | Keep it running?                                                                                           | Notes                                                                                                                                                                                    |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `duet-reach` itself     | No                                                                                                         | Each command runs for a few seconds and exits. Nothing of its own runs in the background.                                                                                                |
+| Repo servers            | No terminal needed                                                                                         | launchd runs them, independent of any window, and restarts them after a crash. After a reboot they are all off.                                                                          |
+| The entry-point session | **Yes**, in one terminal window or [in the background](#running-the-entry-point-session-in-the-background) | Without it Duet has nobody to ask to turn a repo on. Closing the window, logging out or rebooting stops it; start it again afterwards.                                                   |
+| The Mac                 | Awake and logged in                                                                                        | Claude Code's own help: "Keep this computer awake and this command running, or the session stops." Remote Control reconnects after sleep, but nothing is reachable while the Mac sleeps. |
 
 To start the entry-point session, open a terminal in its dedicated folder and run:
 
@@ -305,6 +305,34 @@ claude remote-control --name duet-entry
 ```
 
 Leave that window open. The folder needs the one-time trust prompt like any repo.
+
+#### Running the entry-point session in the background
+
+duet-reach can also run the entry-point session itself, as one more repo: no window to keep open,
+and launchd restarts it after a crash. The folder must be a git repo under one of your roots (here
+`~/projects`):
+
+```sh
+mkdir ~/projects/duet-entry && cd ~/projects/duet-entry
+git init
+claude                                # accept the trust prompt, then /exit
+duet-reach on projects/duet-entry
+```
+
+1. Add the `.claude/settings.json` below to that folder before turning it on.
+2. Close the entry-point session you ran in a terminal, so Duet doesn't message the wrong one.
+3. The session is now named after its repo id. Print the rule with that name and paste it into Duet
+   again: `duet-reach rule --entry projects/duet-entry`.
+
+Worth knowing:
+
+- It takes one place under the cap. Raise `cap` in `~/.config/duet-reach/config.json` by one to keep
+  the same number for your repos.
+- `duet-reach off --all` stops it too, and at the cap `on` may suggest it when it has no open
+  session. Don't turn it off from Duet: nothing would be left to turn it on again.
+- After a reboot it is off like every other repo. Run `duet-reach on projects/duet-entry` once.
+- We are trying this as a way around Duet losing the entry-point session after the Mac slept. It is
+  not confirmed yet.
 
 #### Locking down the entry-point session
 
@@ -388,16 +416,16 @@ To report a vulnerability, see [SECURITY.md](./SECURITY.md).
 
 ### Troubleshooting
 
-| Symptom                                                                        | What to do                                                                                                                                                                                                                                                                      |
-| ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `on` refuses: repo not trusted                                                 | Run `claude` once in that repo's folder and accept the trust prompt.                                                                                                                                                                                                            |
-| `on` times out after 45 s                                                      | Read the log lines it prints. If the one-time consent was never accepted, run `claude remote-control` once by hand.                                                                                                                                                             |
-| `on` refuses: cap reached                                                      | Run the `off` command the message suggests. If none is idle, use `duet-reach status` to pick one, then `off` it.                                                                                                                                                                |
-| A repo is missing from `list`                                                  | Check that its root is in your config (`doctor`) and that it is within `--depth` levels of the root.                                                                                                                                                                            |
-| `status` stays `starting` or `crash-looping`                                   | Look at the repo's log in `~/.local/state/duet-reach/logs/`. Fix the cause, then `off` and `on` again.                                                                                                                                                                          |
-| Repo tools (MCP servers) don't load in Duet                                    | They start the same way as in a terminal in that folder. Check they work there first; a tool that needs Docker needs it running.                                                                                                                                                |
-| Duet says the entry-point session is not connected (often after the Mac slept) | Its terminal may show it reconnected while Duet still shows it offline, a Remote Control sync issue others report too ([#34531](https://github.com/anthropics/claude-code/issues/34531)). In its terminal press Ctrl+C and run `claude remote-control --name duet-entry` again. |
-| Anything else                                                                  | `duet-reach doctor --json`, then open an [issue](https://github.com/HQCuong/duet-reach/issues/new) with its output.                                                                                                                                                             |
+| Symptom                                                                        | What to do                                                                                                                                                                                                                                                                                                                                                                                     |
+| ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `on` refuses: repo not trusted                                                 | Run `claude` once in that repo's folder and accept the trust prompt.                                                                                                                                                                                                                                                                                                                           |
+| `on` times out after 45 s                                                      | Read the log lines it prints. If the one-time consent was never accepted, run `claude remote-control` once by hand.                                                                                                                                                                                                                                                                            |
+| `on` refuses: cap reached                                                      | Run the `off` command the message suggests. If none is idle, use `duet-reach status` to pick one, then `off` it.                                                                                                                                                                                                                                                                               |
+| A repo is missing from `list`                                                  | Check that its root is in your config (`doctor`) and that it is within `--depth` levels of the root.                                                                                                                                                                                                                                                                                           |
+| `status` stays `starting` or `crash-looping`                                   | Look at the repo's log in `~/.local/state/duet-reach/logs/`. Fix the cause, then `off` and `on` again.                                                                                                                                                                                                                                                                                         |
+| Repo tools (MCP servers) don't load in Duet                                    | They start the same way as in a terminal in that folder. Check they work there first; a tool that needs Docker needs it running.                                                                                                                                                                                                                                                               |
+| Duet says the entry-point session is not connected (often after the Mac slept) | Its terminal may show it reconnected while Duet still shows it offline, a Remote Control sync issue others report too ([#34531](https://github.com/anthropics/claude-code/issues/34531)). In its terminal press Ctrl+C and run `claude remote-control --name duet-entry` again. If it keeps happening, try [running it in the background](#running-the-entry-point-session-in-the-background). |
+| Anything else                                                                  | `duet-reach doctor --json`, then open an [issue](https://github.com/HQCuong/duet-reach/issues/new) with its output.                                                                                                                                                                                                                                                                            |
 
 ### Limits
 

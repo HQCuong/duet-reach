@@ -7,6 +7,10 @@ releases may include breaking changes, which are always called out below.
 
 ## [Unreleased]
 
+### Added
+
+- README: how to run the entry-point session in the background with duet-reach itself.
+
 ## [0.4.0] - 2026-12-22
 
 ### Added
