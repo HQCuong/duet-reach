@@ -26,6 +26,9 @@ export function checkFieldTypes(data: Record<string, unknown>): void {
   if (data.claudePath !== undefined && typeof data.claudePath !== 'string') {
     throw new ConfigInvalidError('claudePath must be a path.');
   }
+  if (data.entry !== undefined && typeof data.entry !== 'string') {
+    throw new ConfigInvalidError('entry must be a repo id.');
+  }
   if (data.env !== undefined && !isStringRecord(data.env)) {
     throw new ConfigInvalidError('env must map names to text values.');
   }

@@ -30,7 +30,8 @@ Commands:
   list [text]       Show repos under the configured roots and their state
                     (--on, --trusted, --untrusted to filter)
   on <id|link>      Start a remote-control server for a repo
-  off <id|link>     Stop one server (--all: every managed server)
+                    (--replace <id>: turn that idle repo off first)
+  off <id|link>     Stop one server (--all: all but the entry-point session)
   status [id|link]  Show managed servers, or one repo
   doctor            Check config, roots, claude and trust
   init              Create the config (--root <dir> ..., --depth <n>, --yes)
@@ -84,13 +85,13 @@ const COMMANDS: Record<string, CommandDef> = {
         runList(ctx, { query, on, trust }),
   },
   on: {
-    flags: [],
+    flags: ['replace'],
     minArgs: 1,
     maxArgs: 1,
     build:
-      ({ positionals: [id = ''] }) =>
+      ({ positionals: [id = ''], replace }) =>
       (ctx) =>
-        runOn(ctx, { id }),
+        runOn(ctx, { id, replace }),
   },
   off: {
     flags: ['all'],

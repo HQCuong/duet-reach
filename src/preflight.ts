@@ -4,7 +4,16 @@ import { isAbsolute, join } from 'node:path';
 import { isExecutableFile } from './which.js';
 
 export interface Check {
-  name: 'config' | 'claude' | 'trust' | 'trust-all' | 'cap' | 'platform' | 'roots';
+  name:
+    | 'config'
+    | 'claude'
+    | 'trust'
+    | 'trust-all'
+    | 'cap'
+    | 'platform'
+    | 'roots'
+    | 'entry'
+    | 'replace';
   ok: boolean;
   warn?: boolean;
   message: string;

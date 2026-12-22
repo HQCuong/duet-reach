@@ -13,13 +13,17 @@ import { refused, warningsOf } from './checks.js';
 import { failed } from './context.js';
 import type { Ctx, Result } from './context.js';
 import { findRepo } from './find-repo.js';
+import { findTarget } from './find-target.js';
+import type { Target } from './find-target.js';
 import { whileInterruptible } from './interrupt.js';
+import { checkReplace, withReplaced } from './replace.js';
 import { formatStatusRow, statusRow } from './status-row.js';
 import { stopQuietly } from './stop-service.js';
 import { waitUntilUnloaded } from './wait-unloaded.js';
 
 export interface OnArgs {
   id: string;
+  replace?: string;
 }
 
 interface Launch {
@@ -101,6 +105,19 @@ async function launch(ctx: Ctx, run: Launch): Promise<Result> {
   }
 }
 
+async function loadedTarget(ctx: Ctx, query: string): Promise<Target | undefined> {
+  const target = await findTarget(ctx, query);
+  return (await ctx.backend.status(target.label)).loaded ? target : undefined;
+}
+
+async function swap(ctx: Ctx, old: Target, run: Launch): Promise<Result> {
+  const error = await stopQuietly(ctx, old.label);
+  if (error !== undefined) {
+    return failed(`Could not stop ${old.id}, so ${run.id} was not started: ${error}`);
+  }
+  return withReplaced(await launch(ctx, run), old.id);
+}
+
 export async function runOn(ctx: Ctx, args: OnArgs): Promise<Result> {
   const repo = await findRepo(ctx, args.id);
   await assertInsideRoots(repo.path, ctx.cfg.roots);
@@ -113,12 +130,15 @@ export async function runOn(ctx: Ctx, args: OnArgs): Promise<Result> {
     if (await readSidecar(ctx.stateDir, spec.label)) return alreadyLoaded(ctx, spec.label, repo.id);
     await waitUntilUnloaded(ctx, spec.label);
   }
+  const old = args.replace === undefined ? undefined : await loadedTarget(ctx, args.replace);
   const checks = await Promise.all([
     checkClaude(ctx.cfg.claudePath, ctx.cfg.env?.PATH),
     checkTrust(repo.path, ctx.claudeJsonPath),
-    checkCap(ctx),
+    checkCap(ctx, repo.id, old?.label),
+    ...(old ? [checkReplace(ctx, old)] : []),
   ]);
   const failedChecks = checks.filter((check) => !check.ok);
   if (failedChecks.length > 0) return refused(failedChecks);
-  return launch(ctx, { id: repo.id, spec, warnings: warningsOf(checks) });
+  const run = { id: repo.id, spec, warnings: warningsOf(checks) };
+  return old ? swap(ctx, old, run) : launch(ctx, run);
 }

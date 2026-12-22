@@ -133,7 +133,7 @@ describe('cli', () => {
     expect(out.join('\n')).toBe(
       [
         'For any task that needs code from my repos (reading or changing it), don\'t guess: ask "duet-entry" to run `duet-reach on <GitHub link or repo name> --json`, then send the task to the sessionUrl it returns.',
-        'If the cap is reached, tell me which idle repo it suggests turning off (or that none is idle) and wait for my OK. If duet-entry is not connected or the command fails otherwise, tell me why in one line, then use a cloud session.',
+        'If the cap is reached, tell me which idle repo it suggests turning off (or that none is idle), and run its suggestion only after my OK. If duet-entry is not connected or the command fails otherwise, tell me why in one line, then use a cloud session.',
         'When I confirm the task is done, ask duet-entry to run `duet-reach off <id>`.',
       ].join('\n'),
     );

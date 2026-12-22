@@ -190,6 +190,7 @@ duet-reach list            # repos under your roots and their state
 duet-reach list web --on   # filter: text in the id, --on, --trusted, --untrusted
 duet-reach on <id>         # start a server, print the session URL
 duet-reach on <link>       # the same, from a GitHub link to the repo, a PR or an issue
+duet-reach on <id> --replace <other>  # turn an idle repo off, then this one on
 duet-reach off <id>        # stop one server
 duet-reach off --all       # stop every managed server
 duet-reach status [id]     # managed servers, or one repo
@@ -224,7 +225,9 @@ Add `--json` to any command for machine-readable output. The JSON is the command
   `false`, or `null` when `~/.claude.json` could not be read.
 - `on` success returns `id`, `label`, `state`, `pid`, `environmentId`, `sessionUrl`, `logPath`,
   `warnings` (always present, may be empty) and `alreadyRunning`.
-- `off <id>` returns `{ id, wasRunning }`. `off --all` returns `{ stopped, failed }`.
+- `on --replace` adds `replaced` once the other repo is off, even if the new one then fails to start.
+- `off <id>` returns `{ id, wasRunning }`. `off --all` returns `{ stopped, failed }`, plus `kept` when
+  it left the entry-point session on.
 - `rule` returns `{ rule }`. A link gives the same JSON as the repo's id.
 - `status` returns `{ servers }`: a list of rows with `id`, `state`, `pid`, `since`, `runs`,
   `lastExit`, `logPath`, `environmentId`, `sessionUrl` and `idleSince` (only when no session is open). `status <id>` returns the same shape
@@ -281,7 +284,7 @@ name, pass it: `duet-reach rule --entry front-desk`.
 
 ```txt
 For any task that needs code from my repos (reading or changing it), don't guess: ask "duet-entry" to run `duet-reach on <GitHub link or repo name> --json`, then send the task to the sessionUrl it returns.
-If the cap is reached, tell me which idle repo it suggests turning off (or that none is idle) and wait for my OK. If duet-entry is not connected or the command fails otherwise, tell me why in one line, then use a cloud session.
+If the cap is reached, tell me which idle repo it suggests turning off (or that none is idle), and run its suggestion only after my OK. If duet-entry is not connected or the command fails otherwise, tell me why in one line, then use a cloud session.
 When I confirm the task is done, ask duet-entry to run `duet-reach off <id>`.
 ```
 
@@ -326,10 +329,11 @@ duet-reach on projects/duet-entry
 
 Worth knowing:
 
-- It takes one place under the cap. Raise `cap` in `~/.config/duet-reach/config.json` by one to keep
-  the same number for your repos.
-- `duet-reach off --all` stops it too, and at the cap `on` may suggest it when it has no open
-  session. Don't turn it off from Duet: nothing would be left to turn it on again.
+- Set `"entry": "projects/duet-entry"` in `~/.config/duet-reach/config.json`. It then takes no place
+  under the cap, is never suggested for turning off, and `off --all` leaves it on. `doctor` tells you
+  when it is off.
+- `duet-reach off projects/duet-entry` still stops it. Don't do that from Duet: nothing would be left
+  to turn it on again.
 - After a reboot it is off like every other repo. Run `duet-reach on projects/duet-entry` once.
 - We are trying this as a way around Duet losing the entry-point session after the Mac slept. It is
   not confirmed yet.
@@ -409,8 +413,9 @@ To report a vulnerability, see [SECURITY.md](./SECURITY.md).
   server.
 - **Cap:** at most 5 servers run at once (configurable). At the cap, `on` fails and lists what is
   running by repo id (or by internal launchd label, `dev.duetreach.<slug>.<hash>`, if its saved id
-  is missing). It also says which repos have been idle for 5 minutes or more and suggests turning off the one idle the longest. It
-  never stops anything for you.
+  is missing). It also says which repos have been idle for 5 minutes or more and suggests a swap: `on <id>
+--replace <other>`. That checks the other repo again and changes nothing if it has an open session or
+  had one in the last 5 minutes. duet-reach never stops anything you didn't name.
 - **Worktrees:** can be turned on and are marked in `list`. Each needs its own trust prompt.
 - **Logs:** `~/.local/state/duet-reach/logs/`, one file per repo, rotated on each `on`.
 
@@ -420,7 +425,7 @@ To report a vulnerability, see [SECURITY.md](./SECURITY.md).
 | ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `on` refuses: repo not trusted                                                 | Run `claude` once in that repo's folder and accept the trust prompt.                                                                                                                                                                                                                                                                                                                           |
 | `on` times out after 45 s                                                      | Read the log lines it prints. If the one-time consent was never accepted, run `claude remote-control` once by hand.                                                                                                                                                                                                                                                                            |
-| `on` refuses: cap reached                                                      | Run the `off` command the message suggests. If none is idle, use `duet-reach status` to pick one, then `off` it.                                                                                                                                                                                                                                                                               |
+| `on` refuses: cap reached                                                      | Run the command the message suggests; it turns an idle repo off and yours on. If none is idle, use `duet-reach status` to pick one, then `off` it.                                                                                                                                                                                                                                             |
 | A repo is missing from `list`                                                  | Check that its root is in your config (`doctor`) and that it is within `--depth` levels of the root.                                                                                                                                                                                                                                                                                           |
 | `status` stays `starting` or `crash-looping`                                   | Look at the repo's log in `~/.local/state/duet-reach/logs/`. Fix the cause, then `off` and `on` again.                                                                                                                                                                                                                                                                                         |
 | Repo tools (MCP servers) don't load in Duet                                    | They start the same way as in a terminal in that folder. Check they work there first; a tool that needs Docker needs it running.                                                                                                                                                                                                                                                               |

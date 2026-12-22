@@ -1,50 +1,37 @@
 import { managedServices, serviceId } from '../managed-services.js';
 import type { ManagedService } from '../managed-services.js';
 import type { Check } from '../preflight.js';
+import { shellArg } from '../shell-arg.js';
 import type { Ctx } from './context.js';
+import { MIN_IDLE_MINUTES, idleIds } from './idle.js';
 import { statusRow } from './status-row.js';
-import type { StatusRow } from './status-row.js';
 
-// A dropped session usually reconnects within seconds, so a short idle spell proves nothing.
-const MIN_IDLE_MINUTES = 5;
-
-type IdleRow = StatusRow & { idleSince: string };
-
-function isIdle(row: StatusRow, now: Date): row is IdleRow {
-  if (row.idleSince === undefined) return false;
-  return now.getTime() - Date.parse(row.idleSince) >= MIN_IDLE_MINUTES * 60 * 1000;
-}
-
-// ISO times sort as text, so the repo idle the longest comes first.
-async function idleIds(ctx: Ctx, services: ManagedService[]): Promise<string[]> {
-  // Without a sidecar there is no repo id to pass to `off`.
+async function suggestion(ctx: Ctx, services: ManagedService[], id: string): Promise<string> {
+  // Without a sidecar there is no repo id to pass to `--replace`.
   const known = services.filter((service) => service.sidecar);
   const rows = await Promise.all(
     known.map((service) => statusRow(ctx, service.label, serviceId(service))),
   );
-  const now = ctx.now();
-  const idle = rows
-    .filter((row): row is IdleRow => isIdle(row, now))
-    .sort((a, b) => a.idleSince.localeCompare(b.idleSince));
-  return idle.map((row) => row.id);
-}
-
-function idleHint(ids: string[]): string {
-  if (ids.length === 0) {
+  const idle = idleIds(rows, ctx.now());
+  if (idle[0] === undefined) {
     return `None has been idle for ${MIN_IDLE_MINUTES} minutes. Run "duet-reach status" to choose one to turn off.`;
   }
-  const list = `Idle (no open session), longest first: ${ids.join(', ')}.`;
-  return `${list} Suggestion: "duet-reach off ${ids[0]}".`;
+  const command = `duet-reach on ${shellArg(id)} --replace ${shellArg(idle[0])}`;
+  return `Idle (no open session), longest first: ${idle.join(', ')}. Suggestion: "${command}".`;
 }
 
-export async function checkCap(ctx: Ctx): Promise<Check> {
-  const { cap } = ctx.cfg;
-  const services = await managedServices(ctx);
+// `leaving` is the label of a server about to be stopped to make room.
+export async function checkCap(ctx: Ctx, id: string, leaving?: string): Promise<Check> {
+  const { cap, entry } = ctx.cfg;
+  if (id === entry) return { name: 'cap', ok: true, message: 'The entry-point session is exempt.' };
+  const services = (await managedServices(ctx)).filter(
+    (service) => serviceId(service) !== entry && service.label !== leaving,
+  );
   const statuses = await Promise.all(services.map(({ label }) => ctx.backend.status(label)));
   const loaded = services.filter((_, i) => statuses[i]?.loaded);
   if (loaded.length < cap) {
     return { name: 'cap', ok: true, message: `${loaded.length} of ${cap} servers loaded.` };
   }
   const reached = `Cap of ${cap} servers reached: ${loaded.map(serviceId).join(', ')}.`;
-  return { name: 'cap', ok: false, message: `${reached} ${idleHint(await idleIds(ctx, loaded))}` };
+  return { name: 'cap', ok: false, message: `${reached} ${await suggestion(ctx, loaded, id)}` };
 }

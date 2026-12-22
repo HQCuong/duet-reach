@@ -107,6 +107,7 @@ describe('config values of the wrong type are refused', () => {
     ['cap', 0],
     ['cap', 1.5],
     ['capacity', -1],
+    ['entry', 3],
     ['depth', '3'],
     ['waitSeconds', 'soon'],
     ['waitSeconds', 0],

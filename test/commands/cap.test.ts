@@ -39,39 +39,45 @@ async function serve({ name, endedAt, sidecar = true }: Server): Promise<void> {
 describe('checkCap', () => {
   test('ok below the cap', async () => {
     await serve({ name: 'a' });
-    expect(await checkCap(f.ctx({ cap: 2 }))).toMatchObject({ name: 'cap', ok: true });
+    expect(await checkCap(f.ctx({ cap: 2 }), 'root/new')).toMatchObject({ name: 'cap', ok: true });
   });
 
   test('suggests the repo idle the longest', async () => {
     await serve({ name: 'busy' });
     await serve({ name: 'recent', endedAt: '2026-12-15T07:50:00Z' });
     await serve({ name: 'old', endedAt: '2026-12-15T07:10:00Z' });
-    const check = await checkCap(f.ctx({ cap: 3 }));
+    const check = await checkCap(f.ctx({ cap: 3 }), 'root/new');
     expect(check.ok).toBe(false);
     expect(check.message).toBe(
       'Cap of 3 servers reached: root/busy, root/recent, root/old. ' +
         'Idle (no open session), longest first: root/old, root/recent. ' +
-        'Suggestion: "duet-reach off root/old".',
+        'Suggestion: "duet-reach on root/new --replace root/old".',
     );
+  });
+
+  test('quotes an id that a shell would interpret', async () => {
+    await serve({ name: 'old', endedAt: '2026-12-15T07:10:00Z' });
+    const check = await checkCap(f.ctx({ cap: 1 }), "root/a $(b) 'c'");
+    expect(check.message).toContain(`on 'root/a $(b) '\\''c'\\''' --replace root/old`);
   });
 
   test('says so when none is idle', async () => {
     await serve({ name: 'busy' });
-    expect((await checkCap(f.ctx({ cap: 1 }))).message).toBe(
+    expect((await checkCap(f.ctx({ cap: 1 }), 'root/new')).message).toBe(
       'Cap of 1 servers reached: root/busy. ' + NONE_IDLE,
     );
   });
 
   test('a session that just dropped may be reconnecting, so its repo is not suggested', async () => {
     await serve({ name: 'dropped', endedAt: '2026-12-15T07:59:58Z' });
-    expect((await checkCap(f.ctx({ cap: 1 }))).message).toBe(
+    expect((await checkCap(f.ctx({ cap: 1 }), 'root/new')).message).toBe(
       'Cap of 1 servers reached: root/dropped. ' + NONE_IDLE,
     );
   });
 
   test('a server without a sidecar is listed by label but never suggested', async () => {
     await serve({ name: 'lost', endedAt: '2026-12-15T07:10:00Z', sidecar: false });
-    expect((await checkCap(f.ctx({ cap: 1 }))).message).toBe(
+    expect((await checkCap(f.ctx({ cap: 1 }), 'root/new')).message).toBe(
       'Cap of 1 servers reached: dev.duetreach.lost. ' + NONE_IDLE,
     );
   });

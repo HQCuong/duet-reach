@@ -16,6 +16,8 @@ export interface Config {
   cap: number;
   capacity: number;
   waitSeconds: number;
+  // Repo id of the entry-point session, when duet-reach runs it.
+  entry?: string;
 }
 
 function absoluteEntries(pathEnv: string | undefined): string {
