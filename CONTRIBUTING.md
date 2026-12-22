@@ -56,15 +56,18 @@ npm run format   # prettier --write
 npm link         # optional: put your build on the PATH as `duet-reach`
 ```
 
-| Path                                                | What it is                                                                        |
-| --------------------------------------------------- | --------------------------------------------------------------------------------- |
-| `src/cli.ts`, `src/cli-args.ts`                     | Argument parsing, the command table, output (`--json` or text), exit codes.       |
-| `src/commands/`                                     | One file per command (`run<Name>(ctx, args)`) plus small shared helpers.          |
-| `src/backend/`                                      | The `Backend` interface, the launchd implementation and an in-memory fake.        |
-| `src/discover.ts`, `src/repo-id.ts`, `src/roots.ts` | Finding repos under the roots, ids, root rules.                                   |
-| `src/logparse.ts`, `src/logfile.ts`                 | Reading server state from its log: pure parsing vs. file access.                  |
-| `src/preflight.ts`                                  | Checks run before `on` and by `doctor`.                                           |
-| `test/`                                             | Mirrors `src/`; `test/fixtures/` holds sample server logs and `launchctl` output. |
+| Path                                                           | What it is                                                                        |
+| -------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `src/cli.ts`, `src/cli-args.ts`                                | Argument parsing, the command table, output (`--json` or text), exit codes.       |
+| `src/commands/`                                                | One file per command (`run<Name>(ctx, args)`) plus small shared helpers.          |
+| `src/backend/`                                                 | The `Backend` interface, the launchd implementation and an in-memory fake.        |
+| `src/discover.ts`, `src/repo-id.ts`, `src/roots.ts`            | Finding repos under the roots, ids, root rules.                                   |
+| `src/config.ts`, `src/config-check.ts`                         | Loading, defaults and validation of the config.                                   |
+| `src/repo-link.ts`, `src/remote-url.ts`, `src/git-remotes.ts`  | Matching links and `owner/name` to a repo's git remotes.                          |
+| `src/service-spec.ts`, `src/sidecar.ts`, `src/state-layout.ts` | What launchd runs for a repo, and the tool's state files.                         |
+| `src/logparse.ts`, `src/logfile.ts`                            | Reading server state from its log: pure parsing vs. file access.                  |
+| `src/preflight.ts`                                             | Checks run before `on` and by `doctor`.                                           |
+| `test/`                                                        | Mirrors `src/`; `test/fixtures/` holds sample server logs and `launchctl` output. |
 
 ## Ground rules
 
@@ -73,8 +76,8 @@ npm link         # optional: put your build on the PATH as `duet-reach`
 2. **Tests are hermetic.** Don't read the real `HOME`, config, `~/.claude.json` or the terminal's
    TTY state: inject them (see `test/commands/fixture.ts`).
 3. **Add a test for any behaviour change**, and see it fail before you make it pass.
-4. **No shell, no open ports, ids only.** Child processes go through the `Runner` with a fixed
-   argument list. Commands accept repo ids, never raw paths or pass-through flags. A change to any
+4. **No shell, no open ports, no paths.** Child processes go through the `Runner` with a fixed
+   argument list. Commands accept a repo id, a GitHub `owner/name` or a link, never raw paths or pass-through flags. A change to any
    of these needs an issue first; see [SECURITY.md](./SECURITY.md).
 5. **Small files, one pattern.** Keep parsing pure and separate from file and process access. New
    errors are named classes in `src/errors.ts` extending `DuetReachError`. Comment only where the
