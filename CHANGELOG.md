@@ -7,6 +7,22 @@ releases may include breaking changes, which are always called out below.
 
 ## [Unreleased]
 
+### Added
+
+- At the cap, `on` says which repos are idle and suggests turning off the one idle the longest.
+- `on`, `status` and `off` take a GitHub `owner/name`, matched against git remotes when it matches
+  no repo id.
+- `status --json` rows carry `idleSince` when no session is open.
+
+### Changed
+
+- `duet-reach rule` and the README rule: at the cap, Duet passes on the suggestion and waits for
+  your OK instead of moving to a cloud session. Paste the rule into Duet again to get this.
+
+### Fixed
+
+- With two sessions open in a repo, one of them ending no longer makes the repo read as idle.
+
 ## [0.3.3] - 2026-12-18
 
 ### Security

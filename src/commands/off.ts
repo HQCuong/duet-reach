@@ -3,10 +3,10 @@ import { scanRoots } from '../discover.js';
 import type { Repo } from '../discover.js';
 import { UsageError } from '../errors.js';
 import { checkPlatform } from '../preflight.js';
-import { exactMatch, resolveId } from '../repo-id.js';
+import { exactMatch, matchId } from '../repo-id.js';
 import { managedServices } from '../managed-services.js';
 import { isLink } from '../remote-url.js';
-import { findByLink } from '../repo-link.js';
+import { findByLink, findByOwnerName } from '../repo-link.js';
 import { refused } from './checks.js';
 import { failed } from './context.js';
 import type { Ctx, Result } from './context.js';
@@ -55,7 +55,8 @@ async function findTarget(ctx: Ctx, query: string): Promise<Target> {
   if (isLink(query)) return targetOf(await findByLink(query, repos));
   const scanned = repos.map(targetOf);
   const managedIds = new Set(managed.map((target) => target.id));
-  return resolveId(query, [...managed, ...scanned.filter((target) => !managedIds.has(target.id))]);
+  const targets = [...managed, ...scanned.filter((target) => !managedIds.has(target.id))];
+  return matchId(query, targets) ?? targetOf(await findByOwnerName(query, repos));
 }
 
 async function offOne(ctx: Ctx, query: string): Promise<Result> {

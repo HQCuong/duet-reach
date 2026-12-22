@@ -137,6 +137,36 @@ describe('repo links', () => {
     expect(again.data).toEqual({ id: 'root/team/app', wasRunning: false });
   });
 
+  test('owner/name finds the repo by its GitHub remote, ignoring case', async () => {
+    expect((await findRepo(f.ctx(), 'Me/Web-Fork')).id).toBe('root/x/web');
+    expect((await findRepo(f.ctx(), 'org/web')).id).toBe('root/x/web');
+  });
+
+  test('an id wins over the same owner/name on GitHub', async () => {
+    await setRemotes(f.webPath, { origin: 'https://github.com/team/app' });
+    await setRemotes(f.appPath, { origin: 'https://github.com/other/thing' });
+    expect((await findRepo(f.ctx(), 'team/app')).id).toBe('root/team/app');
+  });
+
+  test('owner/name matches GitHub remotes only', async () => {
+    await setRemotes(f.webPath, { origin: 'https://gitlab.com/org/web' });
+    await expect(findRepo(f.ctx(), 'org/web')).rejects.toThrow('No repo matches "org/web"');
+  });
+
+  test('owner/name with two clones is ambiguous', async () => {
+    await setRemotes(join(f.root, 'y/web'), { origin: 'https://github.com/org/web' });
+    await expect(findRepo(f.ctx(), 'org/web')).rejects.toThrow(
+      'matches several repos: root/x/web, root/y/web',
+    );
+  });
+
+  test('off accepts owner/name', async () => {
+    await runOn(f.ctx(), { id: 'org/web' });
+    const off = await runOff(f.ctx(), { id: 'org/web' });
+    expect(off.data).toEqual({ id: 'root/x/web', wasRunning: true });
+    await expect(runOff(f.ctx(), { id: 'org/nope' })).rejects.toThrow('No repo matches');
+  });
+
   test('status with an unmatched link fails with the error', async () => {
     await expect(runStatus(f.ctx(), { id: 'https://github.com/nobody/x' })).rejects.toThrow(
       'No repo under your roots has github.com/nobody/x as a remote.',

@@ -209,7 +209,8 @@ command suggests the closest one.
 example `https://github.com/acme/my-repo/pull/12`), or a git remote address
 (`git@github.com:acme/my-repo.git`). duet-reach reads each repo's git remotes, any of them, so a
 fork is found by its upstream too. Only main checkouts match a link; turn a worktree on by its id.
-No match, or two clones of the same repo, is an error that says so. An exact id always wins over a
+`acme/my-repo`, the name GitHub shows, works too when it matches no id. No match, or two clones of the
+same repo, is an error that says so. An exact id always wins over a
 link, so a root laid out by host (`~/ghq/github.com/acme/my-repo`) still works by id. `off <link>`
 needs the repo's folder in place; if it was moved or deleted, stop it by id.
 
@@ -225,7 +226,7 @@ Add `--json` to any command for machine-readable output. The JSON is the command
 - `off <id>` returns `{ id, wasRunning }`. `off --all` returns `{ stopped, failed }`.
 - `rule` returns `{ rule }`. A link gives the same JSON as the repo's id.
 - `status` returns `{ servers }`: a list of rows with `id`, `state`, `pid`, `since`, `runs`,
-  `lastExit`, `logPath`, `environmentId` and `sessionUrl`. `status <id>` returns the same shape
+  `lastExit`, `logPath`, `environmentId`, `sessionUrl` and `idleSince` (only when no session is open). `status <id>` returns the same shape
   with one row.
 
 Fields with no value (for example `pid` before launchd reports one, or `sessionUrl` on an idle
@@ -279,7 +280,7 @@ name, pass it: `duet-reach rule --entry front-desk`.
 
 ```txt
 For any task that needs code from my repos (reading or changing it), don't guess: ask "duet-entry" to run `duet-reach on <GitHub link or repo name> --json`, then send the task to the sessionUrl it returns.
-If duet-entry is not connected or that command fails, tell me why in one line, then use a cloud session.
+If the cap is reached, tell me which idle repo it suggests turning off and wait for my OK. If duet-entry is not connected or the command fails otherwise, tell me why in one line, then use a cloud session.
 When I confirm the task is done, ask duet-entry to run `duet-reach off <id>`.
 ```
 
@@ -345,7 +346,7 @@ account offers Remote Control's trusted-devices setting, turn it on (see the
 
 ### Security model
 
-- Input is a repo id or a link only: never a path, never extra flags. A link is only compared
+- Input is a repo id, a GitHub `owner/name` or a link only: never a path, never extra flags. A link is only compared
   with the remotes in scanned repos' `.git/config`; it is never fetched or opened. Any repo under
   your roots can name any remote in its own config, so a link picks among your own clones only; the
   reply names the repo it chose. Errors never repeat the raw link, which may carry a token. For `on` and
@@ -379,7 +380,8 @@ To report a vulnerability, see [SECURITY.md](./SECURITY.md).
   server.
 - **Cap:** at most 5 servers run at once (configurable). At the cap, `on` fails and lists what is
   running by repo id (or by internal launchd label, `dev.duetreach.<slug>.<hash>`, if its saved id
-  is missing). It never stops anything for you.
+  is missing). It also says which repos are idle and suggests turning off the one idle the longest. It
+  never stops anything for you.
 - **Worktrees:** can be turned on and are marked in `list`. Each needs its own trust prompt.
 - **Logs:** `~/.local/state/duet-reach/logs/`, one file per repo, rotated on each `on`.
 
@@ -389,7 +391,7 @@ To report a vulnerability, see [SECURITY.md](./SECURITY.md).
 | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `on` refuses: repo not trusted                                                 | Run `claude` once in that repo's folder and accept the trust prompt.                                                                                                                                                                                                            |
 | `on` times out after 45 s                                                      | Read the log lines it prints. If the one-time consent was never accepted, run `claude remote-control` once by hand.                                                                                                                                                             |
-| `on` refuses: cap reached                                                      | `duet-reach status` to see what is running, then `off` one you no longer need.                                                                                                                                                                                                  |
+| `on` refuses: cap reached                                                      | The message suggests an idle repo to turn off: run the `off` command it gives.                                                                                                                                                                                                  |
 | A repo is missing from `list`                                                  | Check that its root is in your config (`doctor`) and that it is within `--depth` levels of the root.                                                                                                                                                                            |
 | `status` stays `starting` or `crash-looping`                                   | Look at the repo's log in `~/.local/state/duet-reach/logs/`. Fix the cause, then `off` and `on` again.                                                                                                                                                                          |
 | Repo tools (MCP servers) don't load in Duet                                    | They start the same way as in a terminal in that folder. Check they work there first; a tool that needs Docker needs it running.                                                                                                                                                |

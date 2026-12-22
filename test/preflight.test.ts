@@ -2,10 +2,7 @@ import { chmod, mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
-import { FakeBackend } from '../src/backend/fake.js';
-import { checkCap, checkClaude, checkPlatform, checkTrust, readTrust } from '../src/preflight.js';
-import type { ServiceSpec } from '../src/backend/types.js';
-import { writeSidecar } from '../src/sidecar.js';
+import { checkClaude, checkPlatform, checkTrust, readTrust } from '../src/preflight.js';
 
 let tmp: string;
 
@@ -112,29 +109,6 @@ describe('checkClaude paths', () => {
         'every env.PATH entry must be an absolute path',
       );
     }
-  });
-});
-
-describe('checkCap', () => {
-  async function backendWith(count: number): Promise<FakeBackend> {
-    const backend = new FakeBackend();
-    for (let i = 0; i < count; i++) {
-      await backend.start({ label: `dev.duetreach.r${i}` } as ServiceSpec);
-    }
-    return backend;
-  }
-
-  test('fails at the cap, naming repo ids and labels only where no sidecar exists', async () => {
-    await writeSidecar(tmp, 'dev.duetreach.r0', { id: 'root/r0', path: '/r/r0' });
-    const check = await checkCap({ backend: await backendWith(5), stateDir: tmp }, 5);
-    expect(check).toMatchObject({ name: 'cap', ok: false });
-    expect(check.message).toContain('root/r0');
-    expect(check.message).not.toContain('dev.duetreach.r0');
-    expect(check.message).toContain('dev.duetreach.r4');
-  });
-
-  test('ok below the cap', async () => {
-    expect((await checkCap({ backend: await backendWith(4), stateDir: tmp }, 5)).ok).toBe(true);
   });
 });
 

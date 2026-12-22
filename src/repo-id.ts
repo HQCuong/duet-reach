@@ -30,13 +30,13 @@ export function exactMatch<T extends { id: string }>(query: string, repos: T[]):
   );
 }
 
+export function matchId<T extends { id: string }>(query: string, repos: T[]): T | undefined {
+  const suffixMatches = () => repos.filter((repo) => repo.id.endsWith(`/${query}`));
+  return exactMatch(query, repos) ?? uniqueMatch(query, suffixMatches());
+}
+
 export function resolveId<T extends { id: string }>(query: string, repos: T[]): T {
-  const exact = exactMatch(query, repos);
-  if (exact) return exact;
-  const suffix = uniqueMatch(
-    query,
-    repos.filter((repo) => repo.id.endsWith(`/${query}`)),
-  );
-  if (!suffix) throw new UnknownRepoError(query);
-  return suffix;
+  const match = matchId(query, repos);
+  if (!match) throw new UnknownRepoError(query);
+  return match;
 }

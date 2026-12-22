@@ -14,15 +14,17 @@ export interface StatusRow {
   logPath: string;
   environmentId?: string;
   sessionUrl?: string;
+  idleSince?: string;
 }
 
 export async function statusRow(ctx: Ctx, label: string, id: string): Promise<StatusRow> {
   const status = await ctx.backend.status(label);
   const log = logPath(ctx.stateDir, label);
   const info = parseLog(await readLog(log), ctx.now());
+  const state = classify(status.loaded, info);
   return {
     id,
-    state: classify(status.loaded, info),
+    state,
     pid: status.pid,
     since: info.lastServingAt?.toISOString(),
     runs: status.runs,
@@ -30,6 +32,7 @@ export async function statusRow(ctx: Ctx, label: string, id: string): Promise<St
     logPath: log,
     environmentId: info.environmentId,
     sessionUrl: info.sessionUrl,
+    idleSince: state === 'on' ? info.idleSince?.toISOString() : undefined,
   };
 }
 

@@ -4,10 +4,11 @@ import { LaunchctlError } from '../errors.js';
 import { rotateLog, tailLines, waitForConnected } from '../logfile.js';
 import type { LogInfo } from '../logparse.js';
 import { ensurePrivateDir } from '../private-fs.js';
-import { checkCap, checkClaude, checkPlatform, checkTrust } from '../preflight.js';
+import { checkClaude, checkPlatform, checkTrust } from '../preflight.js';
 import { buildSpec } from '../service-spec.js';
 import { readSidecar, writeSidecar } from '../sidecar.js';
 import { logsDir } from '../state-layout.js';
+import { checkCap } from './cap.js';
 import { refused, warningsOf } from './checks.js';
 import { failed } from './context.js';
 import type { Ctx, Result } from './context.js';
@@ -115,7 +116,7 @@ export async function runOn(ctx: Ctx, args: OnArgs): Promise<Result> {
   const checks = await Promise.all([
     checkClaude(ctx.cfg.claudePath, ctx.cfg.env?.PATH),
     checkTrust(repo.path, ctx.claudeJsonPath),
-    checkCap(ctx, ctx.cfg.cap),
+    checkCap(ctx),
   ]);
   const failedChecks = checks.filter((check) => !check.ok);
   if (failedChecks.length > 0) return refused(failedChecks);

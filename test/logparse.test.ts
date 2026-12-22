@@ -59,6 +59,42 @@ describe('parseLog', () => {
     expect(info.sessionUrl).toBeUndefined();
   });
 
+  test('one of two sessions ending is not idle and keeps the open session url', () => {
+    const text = [
+      '[2026-12-15T07:32:00Z] Serving /x · Environment ID: env_01',
+      '[2026-12-15T07:32:01Z] Connected · https://claude.ai/code/session_A?from=cli',
+      '[2026-12-15T07:32:02Z] Connected · https://claude.ai/code/session_B?from=cli',
+      '[2026-12-15T07:32:03Z] Session disconnected · session_B',
+      '[2026-12-15T07:32:04Z] Session completed (2s) cse_B',
+    ].join('\n');
+    const info = parseLog(text, NOW);
+    expect(info.sessionUrl).toBe('https://claude.ai/code/session_A');
+    expect(info.idleSince).toBeUndefined();
+  });
+
+  test('idle since the last session ended, not since a later reconnect', () => {
+    const text = [
+      '[2026-12-15T07:32:00Z] Serving /x · Environment ID: env_01',
+      '[2026-12-15T07:32:01Z] Connected · https://claude.ai/code/session_A?from=cli',
+      '[2026-12-15T07:32:03Z] Session disconnected · session_A',
+      '[2026-12-15T07:32:04Z] Session completed (2s) cse_A',
+      '[2026-12-15T07:40:00Z] Ready',
+    ].join('\n');
+    expect(parseLog(text, NOW).idleSince).toEqual(new Date('2026-12-15T07:32:03Z'));
+  });
+
+  test('a session that reconnects is no longer idle', () => {
+    const text = [
+      '[2026-12-15T07:32:00Z] Serving /x · Environment ID: env_01',
+      '[2026-12-15T07:32:01Z] Connected · https://claude.ai/code/session_A?from=cli',
+      '[2026-12-15T07:32:03Z] Session disconnected · session_A',
+      '[2026-12-15T07:32:05Z] Connected · https://claude.ai/code/session_A?from=cli',
+    ].join('\n');
+    const info = parseLog(text, NOW);
+    expect(info.idleSince).toBeUndefined();
+    expect(info.sessionUrl).toBe('https://claude.ai/code/session_A');
+  });
+
   test('Ready after Serving counts as connected', () => {
     const info = parseLog(SERVING('2026-12-15T07:32:00Z') + '[2026-12-15T07:32:01Z] Ready\n', NOW);
     expect(info.connected).toBe(true);

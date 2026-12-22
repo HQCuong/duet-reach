@@ -1,8 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
-import { managedServices, serviceId } from './managed-services.js';
-import type { ServiceStore } from './managed-services.js';
 import { isExecutableFile } from './which.js';
 
 export interface Check {
@@ -70,20 +68,6 @@ export async function checkTrust(
   claudeJsonPath: string = join(homedir(), '.claude.json'),
 ): Promise<Check> {
   return trustCheck((await readTrust(claudeJsonPath))(repoPath), repoPath);
-}
-
-export async function checkCap(store: ServiceStore, cap: number): Promise<Check> {
-  const services = await managedServices(store);
-  const statuses = await Promise.all(services.map(({ label }) => store.backend.status(label)));
-  const loaded = services.filter((_, i) => statuses[i]?.loaded).map(serviceId);
-  if (loaded.length >= cap) {
-    return {
-      name: 'cap',
-      ok: false,
-      message: `Cap of ${cap} servers reached: ${loaded.join(', ')}.`,
-    };
-  }
-  return { name: 'cap', ok: true, message: `${loaded.length} of ${cap} servers loaded.` };
 }
 
 export function checkPlatform(platform: string = process.platform): Check {
