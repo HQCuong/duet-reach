@@ -7,9 +7,11 @@ releases may include breaking changes, which are always called out below.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-22
+
 ### Added
 
-- At the cap, `on` says which repos are idle and suggests turning off the one idle the longest.
+- At the cap, `on` says which repos have been idle for 5 minutes or more and suggests turning off the one idle the longest.
 - `on`, `status` and `off` take a GitHub `owner/name`, matched against git remotes when it matches
   no repo id.
 - `status --json` rows carry `idleSince` when no session is open.
