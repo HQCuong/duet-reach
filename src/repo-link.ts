@@ -3,7 +3,8 @@ import { readRemotes } from './git-remotes.js';
 import type { Repo } from './repo-id.js';
 import { repoKey } from './remote-url.js';
 
-const OWNER_NAME = /^[\w.-]+\/[\w.-]+$/;
+// GitHub owners never start with a dot, which also rules out relative paths.
+const OWNER_NAME = /^\w[\w.-]*\/[\w.-]+$/;
 
 async function hasRemote(repo: Repo, key: string): Promise<boolean> {
   return (await readRemotes(repo.path)).some((url) => repoKey(url) === key);

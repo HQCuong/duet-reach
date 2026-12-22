@@ -7,6 +7,9 @@ import { logPath, logsDir } from '../../src/state-layout.js';
 import { createFixture, servingLine } from './fixture.js';
 import type { Fixture } from './fixture.js';
 
+const NONE_IDLE =
+  'None has been idle for 5 minutes. Run "duet-reach status" to choose one to turn off.';
+
 let f: Fixture;
 
 beforeEach(async () => {
@@ -55,14 +58,21 @@ describe('checkCap', () => {
   test('says so when none is idle', async () => {
     await serve({ name: 'busy' });
     expect((await checkCap(f.ctx({ cap: 1 }))).message).toBe(
-      'Cap of 1 servers reached: root/busy. None is idle.',
+      'Cap of 1 servers reached: root/busy. ' + NONE_IDLE,
+    );
+  });
+
+  test('a session that just dropped may be reconnecting, so its repo is not suggested', async () => {
+    await serve({ name: 'dropped', endedAt: '2026-12-15T07:59:58Z' });
+    expect((await checkCap(f.ctx({ cap: 1 }))).message).toBe(
+      'Cap of 1 servers reached: root/dropped. ' + NONE_IDLE,
     );
   });
 
   test('a server without a sidecar is listed by label but never suggested', async () => {
     await serve({ name: 'lost', endedAt: '2026-12-15T07:10:00Z', sidecar: false });
     expect((await checkCap(f.ctx({ cap: 1 }))).message).toBe(
-      'Cap of 1 servers reached: dev.duetreach.lost. None is idle.',
+      'Cap of 1 servers reached: dev.duetreach.lost. ' + NONE_IDLE,
     );
   });
 });

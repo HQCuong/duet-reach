@@ -5,10 +5,14 @@ import type { Ctx } from './context.js';
 import { statusRow } from './status-row.js';
 import type { StatusRow } from './status-row.js';
 
+// A dropped session usually reconnects within seconds, so a short idle spell proves nothing.
+const MIN_IDLE_MINUTES = 5;
+
 type IdleRow = StatusRow & { idleSince: string };
 
-function isIdle(row: StatusRow): row is IdleRow {
-  return row.idleSince !== undefined;
+function isIdle(row: StatusRow, now: Date): row is IdleRow {
+  if (row.idleSince === undefined) return false;
+  return now.getTime() - Date.parse(row.idleSince) >= MIN_IDLE_MINUTES * 60 * 1000;
 }
 
 // ISO times sort as text, so the repo idle the longest comes first.
@@ -18,12 +22,17 @@ async function idleIds(ctx: Ctx, services: ManagedService[]): Promise<string[]> 
   const rows = await Promise.all(
     known.map((service) => statusRow(ctx, service.label, serviceId(service))),
   );
-  const idle = rows.filter(isIdle).sort((a, b) => a.idleSince.localeCompare(b.idleSince));
+  const now = ctx.now();
+  const idle = rows
+    .filter((row): row is IdleRow => isIdle(row, now))
+    .sort((a, b) => a.idleSince.localeCompare(b.idleSince));
   return idle.map((row) => row.id);
 }
 
 function idleHint(ids: string[]): string {
-  if (ids.length === 0) return 'None is idle.';
+  if (ids.length === 0) {
+    return `None has been idle for ${MIN_IDLE_MINUTES} minutes. Run "duet-reach status" to choose one to turn off.`;
+  }
   const list = `Idle (no open session), longest first: ${ids.join(', ')}.`;
   return `${list} Suggestion: "duet-reach off ${ids[0]}".`;
 }

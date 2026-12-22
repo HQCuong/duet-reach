@@ -160,6 +160,11 @@ describe('repo links', () => {
     );
   });
 
+  test('a relative path is never read as owner/name', async () => {
+    await setRemotes(f.webPath, { origin: 'git@github.com:../web2.git' });
+    await expect(findRepo(f.ctx(), '../web2')).rejects.toThrow('No repo matches "../web2"');
+  });
+
   test('off accepts owner/name', async () => {
     await runOn(f.ctx(), { id: 'org/web' });
     const off = await runOff(f.ctx(), { id: 'org/web' });
