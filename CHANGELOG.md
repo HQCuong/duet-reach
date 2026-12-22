@@ -7,14 +7,19 @@ releases may include breaking changes, which are always called out below.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-22
+
 ### Added
 
 - `on <id> --replace <other>` turns an idle repo off and yours on in one command. It checks the other
   repo first and changes nothing if it has an open session or had one in the last 5 minutes. At the
-  cap, `on` now suggests this command.
+  cap, `on` now suggests this command (or `off`, if more servers run than the cap allows).
 - `entry` in the config names the repo that runs your entry-point session. It takes no place under
   the cap, is never suggested for turning off, and `off --all` keeps it. `doctor` says when it is off.
-- README: how to run the entry-point session in the background with duet-reach itself.
+- `--json`: `on --replace` returns `replaced`, and `off --all` returns `kept` when it leaves the
+  entry-point session on.
+- README: how to run the entry-point session in the background, every config setting, and how to
+  update and uninstall.
 
 ### Changed
 
