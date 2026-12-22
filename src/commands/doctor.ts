@@ -1,4 +1,3 @@
-import { labelFor } from '../backend/label.js';
 import { scanRoots } from '../discover.js';
 import { ConfigInvalidError, ConfigMissingError } from '../errors.js';
 import {
@@ -10,11 +9,10 @@ import {
 } from '../preflight.js';
 import type { Check, TrustLookup } from '../preflight.js';
 import { managedServices } from '../managed-services.js';
-import { exactMatch } from '../repo-id.js';
-import { shellArg } from '../shell-arg.js';
 import { formatCheck } from './checks.js';
 import { failed } from './context.js';
 import type { Ctx, Result } from './context.js';
+import { entryChecks } from './entry.js';
 
 export type DoctorArgs = Record<string, never>;
 
@@ -24,20 +22,6 @@ async function rootsCheck(ctx: Ctx): Promise<Check> {
     return { name: 'roots', ok: true, message: `${ctx.cfg.roots.length} roots found.` };
   }
   return { name: 'roots', ok: false, message: `Missing roots: ${missingRoots.join(', ')}.` };
-}
-
-async function entryCheck(ctx: Ctx, entry: string): Promise<Check> {
-  const { repos } = await scanRoots(ctx.cfg.roots, ctx.cfg.depth);
-  const repo = exactMatch(entry, repos);
-  if (!repo) {
-    const message = `No repo has the id "${entry}". Set "entry" in the config to an id from "duet-reach list".`;
-    return { name: 'entry', ok: false, message };
-  }
-  if ((await ctx.backend.status(labelFor(repo.id, repo.path))).loaded) {
-    return { name: 'entry', ok: true, message: `${entry} is on.` };
-  }
-  const message = `${entry} is off. Run "duet-reach on ${shellArg(entry)}".`;
-  return { name: 'entry', ok: true, warn: true, message };
 }
 
 type Trust = (repoPath: string) => TrustLookup;
@@ -90,7 +74,7 @@ export async function runDoctor(ctx: Ctx, _args: DoctorArgs): Promise<Result> {
     await rootsCheck(ctx),
     await checkClaude(ctx.cfg.claudePath, ctx.cfg.env?.PATH),
     checkPlatform(ctx.platform),
-    ...(ctx.cfg.entry === undefined ? [] : [await entryCheck(ctx, ctx.cfg.entry)]),
+    ...(await entryChecks(ctx)),
     ...(await loadedTrustChecks(ctx, trust)),
     await allReposTrustCheck(ctx, trust),
   ]);

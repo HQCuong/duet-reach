@@ -5,6 +5,7 @@ import { managedServices, serviceId } from '../managed-services.js';
 import { refused } from './checks.js';
 import { failed } from './context.js';
 import type { Ctx, Result } from './context.js';
+import { isEntry } from './entry.js';
 import { findTarget } from './find-target.js';
 import { stopEach, stopQuietly } from './stop-service.js';
 
@@ -13,13 +14,18 @@ export interface OffArgs {
   all?: boolean;
 }
 
+async function runningEntry(ctx: Ctx, services: ManagedService[]): Promise<string[]> {
+  const entries = services.filter((service) => isEntry(ctx, serviceId(service)));
+  const statuses = await Promise.all(entries.map(({ label }) => ctx.backend.status(label)));
+  return entries.filter((_, i) => statuses[i]?.loaded).map(serviceId);
+}
+
 async function offAll(ctx: Ctx): Promise<Result> {
   const services = await managedServices(ctx);
-  const isEntry = (service: ManagedService) => serviceId(service) === ctx.cfg.entry;
-  const kept = services.filter(isEntry).map(serviceId);
+  const kept = await runningEntry(ctx, services);
   const stops = await stopEach(
     ctx,
-    services.filter((service) => !isEntry(service)),
+    services.filter((service) => !kept.includes(serviceId(service))),
   );
   const report = kept.length > 0 ? { ...stops, kept } : stops;
   if (report.failed.length > 0) {

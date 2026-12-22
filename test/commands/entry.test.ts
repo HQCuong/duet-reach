@@ -50,6 +50,26 @@ describe('the entry repo', () => {
     expect((await runOff(ctx, { id: entry })).data).toEqual({ id: entry, wasRunning: true });
   });
 
+  test('a shortened id protects it too', async () => {
+    const ctx = f.ctx({ cap: 1, entry: 'x/web' });
+    await runOn(ctx, { id: entry });
+    expect((await runOn(ctx, { id: 'app', replace: entry })).ok).toBe(false);
+    expect((await runOff(ctx, { all: true })).data).toMatchObject({ kept: [entry] });
+  });
+
+  test('off --all cleans it up when it is not running', async () => {
+    const ctx = f.ctx({ entry });
+    await runOn(ctx, { id: entry });
+    f.fake.markStale(f.webLabel);
+    expect((await runOff(ctx, { all: true })).data).toEqual({ stopped: [entry], failed: [] });
+  });
+
+  test('doctor never echoes a credential pasted as entry', async () => {
+    const r = await runDoctor(f.ctx({ entry: 'https://u:SECRET@github.com/o/r' }), {});
+    expect(r.ok).toBe(false);
+    expect(JSON.stringify(r)).not.toContain('SECRET');
+  });
+
   test('doctor warns when it is off and fails when no repo has that id', async () => {
     const off = await runDoctor(f.ctx({ entry }), {});
     expect(off.ok).toBe(true);
@@ -58,8 +78,11 @@ describe('the entry repo', () => {
     expect((await runDoctor(f.ctx({ entry }), {})).text).toContain(
       'ok    entry: root/x/web is on.',
     );
-    const typo = await runDoctor(f.ctx({ entry: 'web' }), {});
+    const typo = await runDoctor(f.ctx({ entry: 'wbe' }), {});
     expect(typo.ok).toBe(false);
-    expect(typo.text).toContain('entry: No repo has the id "web"');
+    expect(typo.text).toContain('entry: No repo has the id "wbe"');
+    expect((await runDoctor(f.ctx({ entry: 'web' }), {})).text).toContain(
+      'entry: "web" matches several repos: root/x/web, root/y/web.',
+    );
   });
 });

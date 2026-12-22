@@ -43,6 +43,7 @@ const POSITIONS: [string, (input: string) => string[]][] = [
   ['as the off id', (input) => ['off', input]],
   ['as the status id', (input) => ['status', input]],
   ['as an extra argument', (input) => ['on', 'app', input]],
+  ['as the --replace value', (input) => ['on', 'app', '--replace', input]],
   ['as the --depth value', (input) => ['init', '--depth', input]],
   ['as the --entry value', (input) => ['rule', '--entry', input]],
 ];

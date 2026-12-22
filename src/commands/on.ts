@@ -10,7 +10,7 @@ import { readSidecar, writeSidecar } from '../sidecar.js';
 import { logsDir } from '../state-layout.js';
 import { checkCap } from './cap.js';
 import { refused, warningsOf } from './checks.js';
-import { failed } from './context.js';
+import { failed, messageOf } from './context.js';
 import type { Ctx, Result } from './context.js';
 import { findRepo } from './find-repo.js';
 import { findTarget } from './find-target.js';
@@ -115,7 +115,11 @@ async function swap(ctx: Ctx, old: Target, run: Launch): Promise<Result> {
   if (error !== undefined) {
     return failed(`Could not stop ${old.id}, so ${run.id} was not started: ${error}`);
   }
-  return withReplaced(await launch(ctx, run), old.id);
+  // Even an unexpected error must say that the old repo is already off.
+  const result = await launch(ctx, run).catch((e: unknown) =>
+    failed(`Could not start ${run.id}: ${messageOf(e)}`),
+  );
+  return withReplaced(result, old.id);
 }
 
 export async function runOn(ctx: Ctx, args: OnArgs): Promise<Result> {

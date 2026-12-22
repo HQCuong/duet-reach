@@ -192,7 +192,7 @@ duet-reach on <id>         # start a server, print the session URL
 duet-reach on <link>       # the same, from a GitHub link to the repo, a PR or an issue
 duet-reach on <id> --replace <other>  # turn an idle repo off, then this one on
 duet-reach off <id>        # stop one server
-duet-reach off --all       # stop every managed server
+duet-reach off --all       # stop every managed server but the entry-point session
 duet-reach status [id]     # managed servers, or one repo
 duet-reach doctor          # check config, roots, claude and trust
 duet-reach rule            # print the rule to paste into Duet
@@ -319,17 +319,18 @@ and launchd restarts it after a crash. The folder must be a git repo under one o
 mkdir ~/projects/duet-entry && cd ~/projects/duet-entry
 git init
 claude                                # accept the trust prompt, then /exit
-duet-reach on projects/duet-entry
 ```
 
-1. Add the `.claude/settings.json` below to that folder before turning it on.
-2. Close the entry-point session you ran in a terminal, so Duet doesn't message the wrong one.
-3. The session is now named after its repo id. Print the rule with that name and paste it into Duet
+1. Add the `.claude/settings.json` below to that folder.
+2. Turn it on: `duet-reach on projects/duet-entry`.
+3. Close the entry-point session you ran in a terminal, so Duet doesn't message the wrong one.
+4. The session is now named after its repo id. Print the rule with that name and paste it into Duet
    again: `duet-reach rule --entry projects/duet-entry`.
 
 Worth knowing:
 
-- Set `"entry": "projects/duet-entry"` in `~/.config/duet-reach/config.json`. It then takes no place
+- Set `"entry": "projects/duet-entry"` in `~/.config/duet-reach/config.json`, using the full id
+  `duet-reach list` shows. It then takes no place
   under the cap, is never suggested for turning off, and `off --all` leaves it on. `doctor` tells you
   when it is off.
 - `duet-reach off projects/duet-entry` still stops it. Don't do that from Duet: nothing would be left
@@ -413,8 +414,8 @@ To report a vulnerability, see [SECURITY.md](./SECURITY.md).
   server.
 - **Cap:** at most 5 servers run at once (configurable). At the cap, `on` fails and lists what is
   running by repo id (or by internal launchd label, `dev.duetreach.<slug>.<hash>`, if its saved id
-  is missing). It also says which repos have been idle for 5 minutes or more and suggests a swap: `on <id>
---replace <other>`. That checks the other repo again and changes nothing if it has an open session or
+  is missing). It also says which repos have been idle for 5 minutes or more and suggests a swap with
+  `--replace`. That checks the other repo again and changes nothing if it has an open session or
   had one in the last 5 minutes. duet-reach never stops anything you didn't name.
 - **Worktrees:** can be turned on and are marked in `list`. Each needs its own trust prompt.
 - **Logs:** `~/.local/state/duet-reach/logs/`, one file per repo, rotated on each `on`.

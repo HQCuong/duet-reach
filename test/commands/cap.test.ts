@@ -61,6 +61,13 @@ describe('checkCap', () => {
     expect(check.message).toContain(`on 'root/a $(b) '\\''c'\\''' --replace root/old`);
   });
 
+  test('over the cap, one swap is not enough, so it suggests off', async () => {
+    await serve({ name: 'a', endedAt: '2026-12-15T07:10:00Z' });
+    await serve({ name: 'b', endedAt: '2026-12-15T07:20:00Z' });
+    const { message } = await checkCap(f.ctx({ cap: 1 }), 'root/new');
+    expect(message).toContain('Suggestion: "duet-reach off root/a".');
+  });
+
   test('says so when none is idle', async () => {
     await serve({ name: 'busy' });
     expect((await checkCap(f.ctx({ cap: 1 }), 'root/new')).message).toBe(

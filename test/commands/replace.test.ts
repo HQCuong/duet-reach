@@ -1,4 +1,4 @@
-import { appendFile } from 'node:fs/promises';
+import { appendFile, writeFile } from 'node:fs/promises';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { LaunchctlError } from '../../src/errors.js';
 import { main } from '../../src/cli.js';
@@ -97,6 +97,34 @@ describe('on --replace', () => {
     expect(r.ok).toBe(false);
     expect(r.data).toMatchObject({ replaced: 'root/x/web', error: expect.any(String) });
     expect(r.text).toContain('root/x/web is off.');
+  });
+
+  test('an unexpected error after the stop still says the other repo is off', async () => {
+    await endWebSession('2026-12-15T07:10:00Z');
+    f.fake.onStart = () => {
+      throw new Error('EACCES');
+    };
+    const r = await runOn(f.ctx({ cap: 1 }), { id: 'app', replace: 'x/web' });
+    expect(r.ok).toBe(false);
+    expect(r.data).toMatchObject({
+      replaced: 'root/x/web',
+      error: expect.stringContaining('EACCES'),
+    });
+    expect(f.fake.services.size).toBe(0);
+  });
+
+  test('a start timeout still says the other repo is off', async () => {
+    await endWebSession('2026-12-15T07:10:00Z');
+    f.fake.onStart = () => undefined;
+    const r = await runOn(f.ctx({ cap: 1, waitSeconds: 0.05 }), { id: 'app', replace: 'x/web' });
+    expect(r.ok).toBe(false);
+    expect(r.data).toMatchObject({ replaced: 'root/x/web' });
+  });
+
+  test('a repo that is still starting is refused for that reason', async () => {
+    await writeFile(logPath(f.stateDir, f.webLabel), '');
+    const r = await runOn(f.ctx({ cap: 1 }), { id: 'app', replace: 'x/web' });
+    expect(r.text).toContain('root/x/web is starting, so nothing was changed.');
   });
 
   test('the CLI passes --replace to on, and only on takes it', async () => {
