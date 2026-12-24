@@ -7,6 +7,11 @@ releases may include breaking changes, which are always called out below.
 
 ## [Unreleased]
 
+### Added
+
+- A ready-made [skill](./skills/duet-reach/SKILL.md) for Claude Duet, and a README guide to set it up
+  with Duet's Rules and adapt it. The pasted rule still works; you only need one of the two.
+
 ## [0.5.0] - 2026-12-22
 
 ### Added
