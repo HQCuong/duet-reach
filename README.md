@@ -25,19 +25,19 @@ no servers left running for repos you aren't using.
 We plan and follow our work in Duet, but the code lives in many repos on a Mac. Getting from one to the
 other kept breaking the flow. This is what we ran into, as of December 2026:
 
-| Duet today                                                                                                                                                                                                                                                                      | With duet-reach                                                  |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| **A repo has to be made available first.** You leave `claude remote-control` running in its folder, or add the folder to the Claude desktop app and leave the app open ([docs](https://code.claude.com/docs/en/remote-control#start-a-new-session-from-your-phone-or-browser)). | Ask in Duet. In our tests the repo was ready in about 5 seconds. |
-| **It may not use your Mac.** In our use, Duet went straight to a cloud session, or answered about the code from memory.                                                                                                                                                         | The skill and Rules tell Duet to try your Mac first.             |
-| **Requests can hang.** In our test, a session opened for a repo with no server running stayed pending.                                                                                                                                                                          | You get a working session, or the reason why not.                |
-| **Being ready for any repo means a server for each one.** They all keep running in the background.                                                                                                                                                                              | Only the repos you're using run, 5 at most by default.           |
+| Duet today                                                                                                                                                                                                                                                                                    | With duet-reach                                                             |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| **You have to add every repo by hand.** The Claude desktop app can offer folders for new sessions ([docs](https://code.claude.com/docs/en/remote-control#start-a-new-session-from-your-phone-or-browser)). But when we added a parent folder, we couldn't work in a repo inside it from Duet. | Name the parent folder once. Every repo inside it can be turned on by name. |
+| **It may not use your Mac.** In our use, Duet went straight to a cloud session, or answered about the code from memory.                                                                                                                                                                       | The skill and Rules tell Duet to try your Mac first.                        |
+| **Requests can hang.** In our test, a session opened for a repo with no server running stayed pending.                                                                                                                                                                                        | You get a working session, or the reason why not.                           |
+| **Being ready for any repo means a server for each one.** They all keep running in the background.                                                                                                                                                                                            | Only the repos you're using run, 5 at most by default.                      |
 
 We wanted to ask for any repo from Duet, work in its real folder with its own setup, and leave nothing
 running afterwards. duet-reach does only that.
 
-**You may not need it.** If you use a few repos and keep the Claude desktop app open, try its
-[Remote Control setting](https://code.claude.com/docs/en/desktop#choose-what-remote-control-does) first.
-We haven't compared the two with Duet. And Duet changes quickly: if something here is out of date, please
+**You may not need it.** If you only use a few repos, adding each one in the desktop app's
+[Remote Control setting](https://code.claude.com/docs/en/desktop#choose-what-remote-control-does) may be
+enough. Duet changes quickly: if something here is out of date, please
 [open an issue](https://github.com/HQCuong/duet-reach/issues/new).
 
 ## Get started
