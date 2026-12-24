@@ -1,0 +1,90 @@
+# Setup
+
+Install duet-reach, answer Claude Code's one-time questions, and keep it up to date. Next: [use it from Duet](./duet.md).
+
+## Install
+
+Requires macOS and Node 18.3 or newer.
+
+```sh
+npm i -g duet-reach
+```
+
+Install globally rather than using `npx` for daily use. `npx` works for one-off commands, but the
+entry-point session's allow-list (see [Locking down](./duet.md#locking-down-the-entry-point-session)) matches the `duet-reach` command name, and a global
+install keeps that name on the PATH.
+
+## One-time setup
+
+`duet-reach` runs servers in the background, with no terminal attached. Claude Code asks two
+yes/no questions the first time, and in the background nobody is there to answer them: the server
+would stop. So you answer them once by hand first.
+
+| Step                                    | Once per… | Why                                                                                                                                                                                                             | Already done if…                                                               |
+| --------------------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| 1. Allow Remote Control                 | Mac       | Claude asks "Enable Remote Control? (y/n)" the first time `claude remote-control` runs.                                                                                                                         | You have used Remote Control on this Mac before.                               |
+| 2. Trust each repo                      | repo      | Claude asks whether you trust a folder before working in it. With no terminal, an untrusted folder makes the server exit with "Workspace not trusted" ([docs](https://code.claude.com/docs/en/remote-control)). | You have opened Claude in that repo before. `duet-reach list` shows `trusted`. |
+| 3. Tell duet-reach where your repos are | Mac       | So it can find repos by id.                                                                                                                                                                                     | `duet-reach doctor` shows `ok config`.                                         |
+
+**1. Allow Remote Control.** In a terminal:
+
+```sh
+claude remote-control   # answer y, wait for the "Connected" line, then press Ctrl+C
+```
+
+**2. Trust each repo you want to reach.** In a terminal, in that repo's folder:
+
+```sh
+cd ~/projects/my-repo
+claude                  # accept the trust prompt, then type /exit
+```
+
+You only need this for repos you will actually use. `duet-reach list` shows `untrusted` for the
+ones still missing it, `duet-reach doctor` counts them and names the first three, and `duet-reach on` refuses them with the
+same instruction. Git worktrees count as separate folders, so each needs its own trust.
+
+**3. Tell duet-reach where your repos are.**
+
+```sh
+duet-reach init --root ~/projects --root ~/work
+duet-reach doctor
+```
+
+`init` writes `~/.config/duet-reach/config.json` (or under `XDG_CONFIG_HOME`). Options:
+`--depth <n>` (how deep to look for repos, default 3) and `--yes` (replace an existing config; settings you
+added, such as `cap` or `entry`, are lost).
+Relative roots are saved as absolute paths. Two roots may not share a folder name (for example
+`~/a/projects` and `~/b/projects`), because repo ids start with the root's folder name; `init`
+refuses such roots and `doctor` reports them in an existing config.
+
+Other settings, all optional, go in the same file:
+
+| Key           | Default | What it does                                                                                                                                |
+| ------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `cap`         | 5       | How many servers may be on at once                                                                                                          |
+| `capacity`    | 2       | How many sessions each repo may have at once. Turn a running repo off and on to apply it                                                    |
+| `waitSeconds` | 45      | How long `on` waits for a server to connect                                                                                                 |
+| `entry`       | none    | The repo that runs your entry-point session, if you [run it in the background](./duet.md#running-the-entry-point-session-in-the-background) |
+
+`init` also saves `claudePath` and `env` (the `PATH` and `HOME` the servers get).
+
+## Update
+
+```sh
+npm i -g duet-reach@latest
+```
+
+Update your copy of the [skill](./duet.md#teach-duet-to-use-it) when the changelog says it changed. Servers that
+are on keep running.
+
+## Uninstall
+
+```sh
+duet-reach off --all
+duet-reach off projects/duet-entry    # only if the entry-point session runs in the background
+npm rm -g duet-reach
+rm -r ~/.config/duet-reach ~/.local/state/duet-reach
+```
+
+Then close the entry-point session's terminal, if it has one, and remove the skill and its
+Rules from Duet.

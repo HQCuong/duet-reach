@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 440" role="img" aria-label="You ask in Claude Duet. duet-entry, a small session always on on your Mac, turns the repo on. Duet then works inside that repo, while your other repos stay off." font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#c4532d"/></marker>
+  </defs>
+  <rect x="1" y="1" width="958" height="438" rx="18" fill="#fbfaf8" stroke="#dcd7cf" stroke-width="2"/>
+
+  <rect x="32" y="72" width="256" height="296" rx="14" fill="#fff" stroke="#cfc9bf" stroke-width="1.5"/>
+  <text x="52" y="106" font-size="19" font-weight="700" fill="#24211d">Claude Duet</text>
+  <text x="52" y="128" font-size="14" fill="#6b655c">where you work</text>
+  <rect x="52" y="150" width="216" height="66" rx="12" fill="#fbe9e2"/>
+  <text x="66" y="178" font-size="15" fill="#24211d">Fix the rounding bug</text>
+  <text x="66" y="199" font-size="15" fill="#24211d">in my-repo</text>
+  <rect x="52" y="286" width="216" height="58" rx="12" fill="#f1efeb"/>
+  <text x="66" y="311" font-size="15" fill="#24211d">Fixed. All tests</text>
+  <text x="66" y="331" font-size="15" fill="#24211d">pass.</text>
+
+  <rect x="452" y="32" width="476" height="376" rx="16" fill="#f3f0ea" stroke="#cfc9bf" stroke-width="1.5"/>
+  <text x="476" y="62" font-size="15" font-weight="700" fill="#6b655c">Your Mac</text>
+
+  <rect x="476" y="80" width="428" height="82" rx="12" fill="#fff" stroke="#c4532d" stroke-width="2"/>
+  <text x="496" y="114" font-size="18" font-weight="700" fill="#24211d">duet-entry</text>
+  <text x="496" y="139" font-size="14" fill="#6b655c">your front desk, always on</text>
+
+  <rect x="476" y="250" width="428" height="82" rx="12" fill="#fff" stroke="#2c8a4b" stroke-width="2"/>
+  <text x="496" y="284" font-size="18" font-weight="700" fill="#24211d">my-repo</text>
+  <text x="496" y="309" font-size="14" fill="#6b655c">its own CLAUDE.md, skills and tools</text>
+  <rect x="840" y="268" width="46" height="24" rx="12" fill="#2c8a4b"/>
+  <text x="863" y="285" font-size="13" font-weight="700" fill="#fff" text-anchor="middle">on</text>
+
+  <g font-size="14" fill="#7a746a">
+    <rect x="476" y="348" width="206" height="42" rx="10" fill="none" stroke="#b9b2a6" stroke-width="1.5" stroke-dasharray="5 5"/>
+    <text x="494" y="374">another-repo</text><text x="664" y="374" text-anchor="end">off</text>
+    <rect x="698" y="348" width="206" height="42" rx="10" fill="none" stroke="#b9b2a6" stroke-width="1.5" stroke-dasharray="5 5"/>
+    <text x="716" y="374">one-more-repo</text><text x="886" y="374" text-anchor="end">off</text>
+  </g>
+
+  <g stroke="#c4532d" stroke-width="2.5" fill="none">
+    <path d="M288 121H470" marker-end="url(#a)"/>
+    <path d="M690 162V244" marker-end="url(#a)"/>
+    <path d="M294 306H470" marker-start="url(#a)" marker-end="url(#a)"/>
+  </g>
+  <g fill="#c4532d">
+    <circle cx="316" cy="96" r="12"/><circle cx="714" cy="203" r="12"/><circle cx="316" cy="281" r="12"/>
+  </g>
+  <g font-size="14" font-weight="700" fill="#fff" text-anchor="middle">
+    <text x="316" y="101">1</text><text x="714" y="208">2</text><text x="316" y="286">3</text>
+  </g>
+  <g font-size="14" fill="#24211d">
+    <text x="335" y="101">asks for the repo</text>
+    <text x="734" y="208">duet-reach turns it on</text>
+    <text x="335" y="286">works inside it</text>
+  </g>
+</svg>

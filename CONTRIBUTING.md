@@ -83,7 +83,7 @@ npm link         # optional: put your build on the PATH as `duet-reach`
    errors are named classes in `src/errors.ts` extending `DuetReachError`. Comment only where the
    why isn't obvious.
 6. **Keep `--json` stable.** Every failure carries `error`. If you change a command's data shape,
-   update the JSON section of the README in the same pull request.
+   update the JSON section of `docs/commands.md` in the same pull request.
 7. **New log or `launchctl` behaviour?** Add the real output you saw as a fixture under
    `test/fixtures/`, with the `claude --version` it came from in the pull request description.
 

@@ -23,4 +23,4 @@ or claude.ai/code. See CONTRIBUTING.md#ai-tools-and-testing-by-hand
 - [ ] `npm run build`, `npm test` and `npm run lint` pass
 - [ ] I tested this by hand and pasted the output above (not needed for docs-only changes)
 - [ ] I understand every line of this change and will answer review comments myself
-- [ ] The README is updated if a command, option or `--json` shape changed
+- [ ] The README and `docs/` are updated if a command, option or `--json` shape changed

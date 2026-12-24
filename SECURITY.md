@@ -29,5 +29,5 @@ These are not vulnerabilities in `duet-reach`; report them as a normal
 - anything a session can do once it is open: that is Claude Code's own permission model. Report
   Claude Code issues to Anthropic (see
   [Claude Code's security policy](https://github.com/anthropics/claude-code/blob/main/SECURITY.md));
-- an entry-point session allowed to run more than the README's allow-list: that is the session's
+- an entry-point session allowed to run more than the allow-list in `docs/duet.md`: that is the session's
   configuration, not the tool.
