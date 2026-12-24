@@ -202,12 +202,10 @@ Other settings, all optional, go in the same file:
 
 ```sh
 npm i -g duet-reach@latest
-duet-reach rule            # paste it into Duet again if the changelog says the rule changed
 ```
 
-If you use the skill instead of the rule, update your copy when the changelog says it changed.
-
-Servers that are on keep running.
+Update your copy of the [skill](#teach-duet-to-use-it) when the changelog says it changed. Servers that
+are on keep running.
 
 ### Uninstall
 
@@ -218,8 +216,8 @@ npm rm -g duet-reach
 rm -r ~/.config/duet-reach ~/.local/state/duet-reach
 ```
 
-Then close the entry-point session's terminal, if it has one, and remove the rule, or the
-skill and its Rules, from Duet.
+Then close the entry-point session's terminal, if it has one, and remove the skill and its
+Rules from Duet.
 
 ### Commands
 
@@ -234,7 +232,7 @@ duet-reach off <id>        # stop one server
 duet-reach off --all       # stop every server except the one set as `entry`
 duet-reach status [id]     # managed servers, or one repo
 duet-reach doctor          # check config, roots, claude and trust
-duet-reach rule            # print the rule to paste into Duet
+duet-reach rule            # print the older one-text rule for Duet (the skill replaces it)
 ```
 
 An id is the repo path relative to its root, prefixed with the root folder name, for example
@@ -307,14 +305,11 @@ server may be crash-looping.
 
 #### Teach Duet to use it
 
-Duet doesn't know about duet-reach until you tell it. There are two ways; pick one:
-
-- **[A skill and three Rules](#a-skill-and-rules)**: nothing long in Duet's instructions, and
-  easy to adapt.
-- **[One pasted rule](#add-a-rule)**: three lines of text. Use it if you can't add skills, or for
-  another agent.
-
-#### A skill and Rules
+Without this, Duet may open a session in a repo with its own "create session" tool. In our test that
+session stayed pending, waiting for a server that wasn't running. A skill and three Rules make Duet go
+through duet-reach instead, so you can just say "update this PR", "fix this issue" or "explain how
+this works". Your Mac comes first; Duet falls back to a cloud session when the entry-point session
+can't be reached, and says why.
 
 The skill tells Duet _how_ to use duet-reach. The Rules tell it _when_ to, and what to ask you first.
 This setup is new: we haven't confirmed yet how reliably Duet opens the skill by itself, so do the
@@ -336,14 +331,15 @@ If Duet asks for approval each time it messages a session, you can also add
 `Send a message to another Claude session or Claude Code session` as "Usually doesn't ask". It covers
 every session, not only `duet-entry`.
 
-**3. Check it.** Remove the pasted rule if you had one, start a new conversation and try:
+**3. Check it.** If you pasted the rule from an earlier version into Duet, remove it. Then start a new
+conversation and try:
 
 | Ask Duet                                        | It works if                                                            |
 | ----------------------------------------------- | ---------------------------------------------------------------------- |
 | "Explain how the code in my-repo is organised." | It asks `duet-entry` to turn `my-repo` on, then answers from the code. |
 | "Write a short email asking for a day off."     | It doesn't contact `duet-entry`.                                       |
 
-If Duet skips the skill, make the skill's `description` closer to how you ask, or use the pasted rule.
+If Duet skips the skill, make the skill's `description` closer to how you ask.
 
 **Make it yours.** The skill and the Rules are a starting point; edit them to fit how you work:
 
@@ -356,31 +352,6 @@ If Duet skips the skill, make the skill's `description` closer to how you ask, o
   [locked down the entry-point session](#locking-down-the-entry-point-session), its allow-list covers
   only `duet-reach`, so other tools need your approval or their own entry. Each one you add widens
   what that session can do.
-
-#### Add a rule
-
-This is the second way: one rule to paste, no skill needed. Without a rule or the skill, Duet may
-open a session in a repo with its own "create session" tool. In our test that session stayed pending, waiting for a server that wasn't running. Add a rule so Duet goes
-through duet-reach instead, and you can just say "update this PR" or "fix this issue".
-
-The rule covers tasks that only read code too: explaining how something works, reviewing, planning
-or estimating. In our use, a rule limited to code changes left Duet answering those from memory
-instead of opening the repo. It also puts your Mac first: in our use, Duet without it went straight
-to a cloud session. It still falls back to the cloud when the entry-point session can't be reached,
-and says why. Add the rule to:
-
-- **Claude Duet**: its instructions
-- **Claude Code**: `CLAUDE.md`
-- Or the equivalent in your agent
-
-**The rule.** `duet-reach rule` prints it, ready to paste. If your entry-point session has another
-name, pass it: `duet-reach rule --entry front-desk`.
-
-```txt
-For any task that needs code from my repos (reading or changing it), don't guess: ask "duet-entry" to run `duet-reach on <GitHub link or repo name> --json`, then send the task to the sessionUrl it returns.
-If the cap is reached, tell me which idle repo it suggests turning off (or that none is idle), and run its suggestion only after my OK. If duet-entry is not connected or the command fails otherwise, tell me why in one line, then use a cloud session.
-When I confirm the task is done, ask duet-entry to run `duet-reach off <id>`.
-```
 
 Two tasks in the same repo at the same time share one working tree, so they can get in each
 other's way (for example by switching branches). Finish one before starting the next.
@@ -427,9 +398,8 @@ claude                                # accept the trust prompt, then /exit
    `duet-reach list` shows. It then takes no place under the cap, is never suggested for turning off,
    and `off --all` leaves it on. `doctor` tells you when it is off.
 4. Close the entry-point session you ran in a terminal, so Duet doesn't message the wrong one.
-5. The session is now named after its repo id. Print the rule with that name and paste it into Duet
-   again: `duet-reach rule --entry projects/duet-entry`. If you use the skill, change the name in the
-   skill and in Duet's Rules instead.
+5. The session is now named after its repo id. Change `duet-entry` to that name (here
+   `projects/duet-entry`) in the skill and in Duet's Rules.
 
 Worth knowing:
 

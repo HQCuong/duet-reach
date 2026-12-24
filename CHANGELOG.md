@@ -10,7 +10,12 @@ releases may include breaking changes, which are always called out below.
 ### Added
 
 - A ready-made [skill](./skills/duet-reach/SKILL.md) for Claude Duet, and a README guide to set it up
-  with Duet's Rules and adapt it. The pasted rule still works; you only need one of the two.
+  with Duet's Rules and adapt it.
+
+### Changed
+
+- The README no longer has the rule to paste into Duet; the skill and Rules replace it. The
+  `duet-reach rule` command still prints it.
 
 ## [0.5.0] - 2026-12-22
 
