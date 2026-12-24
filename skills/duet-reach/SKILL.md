@@ -1,9 +1,12 @@
 ---
 name: duet-reach
-description: Use for ANY task that reads, explains, reviews, plans or changes code in the user's repos, or runs a command-line tool on their Mac. Read before opening a session or using the cloud.
+description: For Claude Duet and cloud sessions, not Claude Code on the user's Mac. Use for ANY task that reads, reviews, plans or changes code in the user's repos, or runs a tool or plugin on their Mac.
 ---
 
 # Reach the user's Mac
+
+**Already running on the user's Mac, in a repo or as `duet-entry`? Stop reading: skip this skill and do
+the task or run the command yourself.**
 
 `duet-entry` is a session that is always on, on the user's Mac. It runs commands there for you.
 Never answer about the user's code from memory, and never start with a cloud session.
@@ -32,5 +35,8 @@ then use a cloud session.
    so do not rely on remembered commands.
 2. If the command belongs to one repo, name the repo so it runs in that folder.
 3. Ask the user before anything that installs, upgrades, deletes or restarts a tool.
-4. Report the result. A cloud session cannot replace this: if `duet-entry` is not connected, say so
+4. For a Claude Code plugin, describe the job and name the plugin's skill or command in words, for
+   example "use the my-plugin status command". A message that is only `/command` arrives as plain text
+   and does not run.
+5. Report the result. A cloud session cannot replace this: if `duet-entry` is not connected, say so
    and stop.

@@ -10,7 +10,7 @@ releases may include breaking changes, which are always called out below.
 ### Added
 
 - A ready-made [skill](./skills/duet-reach/SKILL.md) for Claude Duet, and a README guide to set it up
-  with Duet's Rules and adapt it.
+  with Duet's Rules and adapt it. It also covers Claude Code plugins on your Mac.
 
 ### Changed
 
