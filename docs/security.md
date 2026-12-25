@@ -42,8 +42,9 @@ tool servers. It can also allow actions without asking you
   `trust-confirm`. Your approval is what protects you, so make Claude Code ask for it every time: put
   the `ask` rule from [Locking down](./duet.md#locking-down-the-entry-point-session) in
   `~/.claude/settings.json`, so it holds in every session on this Mac, and never allow `duet-reach *`.
-- It shows settings, not the scripts or plugin folders they point to and not what is in `node_modules`, and cannot say whether a command is safe. Trust also
-  covers what the repo brings in later, for example after a `git pull`.
+- It shows settings, not the scripts or plugin folders they point to, nor what is in `node_modules`, and
+  cannot say whether a command is safe. A script outside `.claude` can change without changing the code.
+  Trust also covers what the repo brings in later, for example after a `git pull`.
 - To take trust back, turn the repo off and set `hasTrustDialogAccepted` to `false` for its folder in
   `~/.claude.json`.
 
