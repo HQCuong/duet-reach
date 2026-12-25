@@ -7,6 +7,8 @@ releases may include breaking changes, which are always called out below.
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-25
+
 ### Added
 
 - A ready-made [skill](./skills/duet-reach/SKILL.md) for Claude Duet, and a guide to set it up
