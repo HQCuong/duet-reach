@@ -1,6 +1,6 @@
 ---
 name: duet-reach
-description: For Claude Duet and cloud sessions, not Claude Code on the user's Mac. Use for ANY task that reads, reviews, plans or changes code in the user's repos, or runs a tool or plugin on their Mac.
+description: For Claude Duet and cloud sessions, not Claude Code on the user's Mac. Load BEFORE you answer or do anything about the user's code or repos, files on their Mac, or tools and plugins on it.
 ---
 
 # Reach the user's Mac
@@ -9,7 +9,20 @@ description: For Claude Duet and cloud sessions, not Claude Code on the user's M
 the task or run the command yourself.**
 
 `duet-entry` is a session that is always on, on the user's Mac. It runs commands there for you.
-Never answer about the user's code from memory, and never start with a cloud session.
+
+## Rules
+
+1. **Always go through `duet-entry` first**, for any question or task about the user's code, files on
+   the Mac or tools on it, however small. Never answer about the code from memory. Only a file attached
+   to the chat is read directly.
+2. **If `duet-entry` is not connected, wake it first**, as in
+   [A session that dropped](#a-session-that-dropped).
+3. **Use a cloud session only for repo work**, and only after `duet-entry` does not wake or its command
+   fails in a way this skill does not cover. Tell the user why in one line first.
+4. **Never use a cloud session in place of the Mac for its files or tools.** If `duet-entry` does not
+   wake, say so and stop.
+5. **Ask the user before** anything that installs, upgrades, deletes or restarts a tool, and before you
+   turn off a repo to make room for another.
 
 ## Tasks that need a repo
 
@@ -28,9 +41,6 @@ Never answer about the user's code from memory, and never start with a cloud ses
 **Cap reached:** tell the user which idle repo the error suggests turning off, or that none is idle.
 Run the suggested command only after they agree.
 
-**`duet-entry` is not connected:** wake it first, the same way. If it does not wake, or the command
-fails another way, tell the user why in one line, then use a cloud session.
-
 ## A session that dropped
 
 A session can stop after the Mac sleeps, while its repo still shows as on. A message to that same
@@ -40,17 +50,16 @@ session starts it again and keeps its conversation.
    id, such as `projects/my-repo`. For the entry-point session, the title is `duet-entry`.
 2. Send the task to that session, even if it shows as not connected.
 3. Check for about a minute whether it answers. If it does, carry on there.
-4. If it does not, say so before sending the task anywhere else, and first send that session a message
-   to ignore the task, so the work is not done twice.
+4. If it does not, first send that session a message to ignore the task, so the work is not done twice.
+   Then tell the user, and only after that go another way.
 
-## Tools installed on the Mac
+## Files and tools on the Mac
 
-1. Ask `duet-entry` to do the job, and to check the tool's `--help` first. Installed versions change,
-   so do not rely on remembered commands.
-2. If the command belongs to one repo, name the repo so it runs in that folder.
-3. Ask the user before anything that installs, upgrades, deletes or restarts a tool.
+1. Ask `duet-entry` to do the job. For a file, give its path or folder.
+2. For a tool, have it check the tool's `--help` first. Installed versions change, so do not rely on
+   remembered commands.
+3. If the command belongs to one repo, name the repo so it runs in that folder.
 4. For a Claude Code plugin, describe the job and name the plugin's skill or command in words, for
    example "use the my-plugin status command". A message that is only `/command` arrives as plain text
    and does not run.
-5. Report the result. A cloud session cannot replace this: if `duet-entry` is not connected and does
-   not wake (see [A session that dropped](#a-session-that-dropped)), say so and stop.
+5. Report the result.

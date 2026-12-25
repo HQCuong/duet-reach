@@ -44,8 +44,8 @@ claude remote-control --name duet-entry
 Without this, Duet may open a session in a repo with its own "create session" tool. In our test that
 session stayed pending, waiting for a server that wasn't running. A skill and three Rules make Duet go
 through duet-reach instead, so you can just say "update this PR", "fix this issue" or "explain how
-this works". Your Mac comes first; Duet falls back to a cloud session when the entry-point session
-can't be reached, even after a message to wake it, and says why.
+this works". Your Mac comes first; for repo work only, Duet falls back to a cloud session when the
+entry-point session can't be reached, even after a message to wake it, and says why.
 
 The skill tells Duet _how_ to use duet-reach. The Rules tell it _when_ to, and what to ask you first.
 This setup is new: we haven't confirmed yet how reliably Duet opens the skill by itself, so do the
@@ -81,10 +81,12 @@ If Duet skips the skill, make the skill's `description` closer to how you ask.
 
 - **Names:** if your entry-point session or your skill has another name, change it everywhere in the
   skill and in the Rules. The command stays `duet-reach`.
-- **Cloud sessions:** to never use them, replace "then use a cloud session" with "then stop".
+- **Cloud sessions:** to never use them, replace rule 3 in the skill with "Never use a cloud session. If
+  `duet-entry` does not wake or its command fails, tell the user why and stop."
 - **Asking first:** pick another choice for a Rule, or add your own.
-- **Other tools on your Mac:** name the ones you use in the skill's `description`, or delete that
-  section and its Rule if you only want repos. If you
+- **Other tools on your Mac:** name the ones you use in the skill's `description`. If you only want
+  repos, delete the skill's "Files and tools on the Mac" section, what its description and rules say
+  about files and tools, and the Duet Rule about tools. If you
   [locked down the entry-point session](#locking-down-the-entry-point-session), its allow-list covers
   only `duet-reach`, so other tools need your approval or their own entry. Each one you add widens
   what that session can do.
