@@ -19,6 +19,8 @@ releases may include breaking changes, which are always called out below.
 - The README is a short overview with a diagram; the reference moved to [`docs/`](./docs).
 - The README no longer has the rule to paste into Duet; the skill and Rules replace it. The
   `duet-reach rule` command still prints it.
+- `duet-reach rule`: when the entry-point session is not connected, Duet messages it to wake it before
+  using a cloud session.
 
 ## [0.5.0] - 2026-12-22
 
