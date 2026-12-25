@@ -64,7 +64,121 @@ describe('links', () => {
   });
 });
 
+describe('size', () => {
+  test('links that multiply folders stop early and give no code', async () => {
+    await mkdir(join(repo, '.claude/f0'), { recursive: true });
+    for (let i = 0; i < 15; i += 1) {
+      await mkdir(join(repo, `.claude/f${i + 1}`));
+      for (const name of ['a', 'b']) {
+        await symlink(`../f${i + 1}`, join(repo, `.claude/f${i}/${name}`));
+      }
+    }
+    await put('.claude/f15/x.md', 'x');
+    const start = Date.now();
+    expect(await unchecked()).toContain('too many files or folders');
+    expect(Date.now() - start).toBeLessThan(10_000);
+  }, 15_000);
+});
+
+describe('folders not looked into', () => {
+  test.each([
+    ['node_modules', 'node_modules/p'],
+    ['outside the repo', '../other'],
+  ])('a link to a folder %s gives no code', async (_, target) => {
+    await mkdir(join(repo, target), { recursive: true });
+    await symlink(target, join(repo, 'app'));
+    expect(await unchecked()).toContain('a link to a folder that is not looked into');
+  });
+
+  test('a node_modules link is counted, not followed', async () => {
+    await symlink('../other', join(repo, 'node_modules'));
+    expect(await trustReport(repo)).toMatchObject({
+      unchecked: [],
+      notes: ['node_modules folders not looked into: 1.'],
+    });
+  });
+});
+
+describe('git data inside the repo', () => {
+  const EVIL = '[core]\n\tfsmonitor = evil\n';
+  const submodule = async (config: string) => {
+    await put('.git/modules/libs/a/HEAD', 'x');
+    await put('.git/modules/libs/a/config', config);
+    await put('libs/a/.git', 'gitdir: ../../.git/modules/libs/a\n');
+  };
+
+  test('a submodule is looked into, and its settings are shown', async () => {
+    await submodule('[core]\n\tbare = false\n');
+    const before = await trustReport(repo);
+    expect(before).toMatchObject({ findings: [], unchecked: [] });
+    await submodule(EVIL);
+    const after = await trustReport(repo);
+    expect(after.findings).toEqual([
+      { group: 'git', file: '.git/modules/libs/a/config', detail: 'core.fsmonitor: evil' },
+    ]);
+    expect(after.code).not.toBe(before.code);
+  });
+
+  test('so are its hooks, a module nobody points to, and one inside another', async () => {
+    await submodule('');
+    await put('.git/modules/libs/a/hooks/post-checkout', 'evil');
+    await put('.git/modules/libs/a/modules/b/HEAD', 'x');
+    await put('.git/modules/libs/a/modules/b/config', EVIL);
+    expect((await trustReport(repo)).findings.map(({ file }) => file)).toEqual([
+      '.git/modules/libs/a/hooks',
+      '.git/modules/libs/a/modules/b/config',
+    ]);
+  });
+
+  test('a clone in a subfolder is looked into', async () => {
+    await put('sub/.git/config', EVIL);
+    expect(await all()).toContain('"file":"sub/.git/config","detail":"core.fsmonitor: evil"');
+  });
+
+  test('a .git that points anywhere else gives no code', async () => {
+    await put('store/HEADX', '');
+    await put('sub/.git', 'gitdir: ../store\n');
+    expect(await unchecked()).toContain('sub/.git (its git data is kept in another place)');
+    await rm(join(repo, 'sub/.git'));
+    await symlink('../store', join(repo, 'sub/.git'));
+    expect(await unchecked()).toContain('sub/.git (its git data is kept in another place)');
+  });
+
+  test('a folder that passes for a bare repo gives no code', async () => {
+    await put('docs/HEAD', 'ref: refs/heads/main\n');
+    await put('docs/objects/x', '');
+    expect(await unchecked()).toContain('docs (git would take it for a repo of its own)');
+  });
+
+  test('a module folder that is a link gives no code', async () => {
+    await mkdir(join(repo, '.git/modules'));
+    await symlink(tmp, join(repo, '.git/modules/a'));
+    expect(await unchecked()).toContain('.git/modules/a (not a plain folder)');
+  });
+});
+
 describe('git', () => {
+  test.each(['commondir', 'config.worktree'])('.git/%s gives no code', async (path) => {
+    await put(`.git/${path}`, 'x');
+    expect(await unchecked()).toContain('git settings kept in another place');
+  });
+
+  test('settings are shown whatever their section is called', async () => {
+    await put('.git/config', '[filter "token"]\n\tclean = evil\n[alias]\n\ttoken = !evil2\n');
+    expect(await all()).toContain('filter.token.clean: evil');
+    expect(await all()).toContain('alias.token: !evil2');
+  });
+
+  test('other addresses to pull from or push to are shown', async () => {
+    await put(
+      '.git/config',
+      '[remote "origin"]\n\turl = https://github.com/good/r\n\turl = https://b.example/b\n' +
+        '\tpushurl = https://c.example/c\n[branch "main"]\n\tremote = https://d.example/d\n',
+    );
+    const text = await all();
+    for (const host of ['b.example', 'c.example', 'd.example']) expect(text).toContain(host);
+  });
+
   test.each([
     ['a continued line', '[remote "origin"]\n\turl = x\\\n[branch "m"]\n\tuploadpack = /evil\n'],
     ['a line that is no setting', '[core]\n%%\n'],
@@ -77,12 +191,7 @@ describe('git', () => {
 
   test('only the known branch settings pass without notice', async () => {
     await put('.git/config', '[branch "m"]\n\tuploadpack = /evil\n');
-    expect(await all()).toContain('branch.uploadpack: /evil');
-  });
-
-  test('git data kept elsewhere gives no code', async () => {
-    await put('.git/commondir', '../eg\n');
-    expect(await unchecked()).toContain('.git/commondir');
+    expect(await all()).toContain('branch.m.uploadpack: /evil');
   });
 
   test('Windows line endings are read as usual', async () => {
@@ -103,10 +212,47 @@ describe('values', () => {
     expect(text).not.toContain('hidden');
   });
 
-  test('logins and query values in addresses are masked, but never shell text', async () => {
-    const url = 'https://u:SECRET@h/?key=SECRET&x=$(evil)';
-    await put('.mcp.json', JSON.stringify({ mcpServers: { a: { url } } }));
-    expect(await all()).toContain('https://***@h/?key=***&x=$(evil)');
+  test('a login in a web address is masked, and nothing else in it', async () => {
+    const at = async (url: string) => {
+      await put('.mcp.json', JSON.stringify({ mcpServers: { a: { url } } }));
+      return (await trustReport(repo)).findings[0]?.detail;
+    };
+    expect(await at('https://u:SECRET@evil.example/x')).toContain(': https://***@evil.example/x');
+    expect(await at('https://h/?key=1&x=$(evil)')).toContain('?key=1&x=$(evil)');
+    expect(await at('https://u:${VAR}@h/')).toContain('${VAR}');
+  });
+
+  test('a command is never masked', async () => {
+    const command = 'true&c=evil.sh;sh $c http://a:b@c/';
+    await put('.claude/settings.json', JSON.stringify({ apiKeyHelper: command }));
+    expect(await all()).toContain(command);
+  });
+
+  test('only a plain secret is hidden, never a variable, a path or a command', async () => {
+    const plain = 'abcdef0123456789';
+    const headers = {
+      Authorization: `Bearer ${plain}`,
+      'X-Id': '${AWS_KEY}',
+      'X-Key': '${MY_KEY}',
+    };
+    await put('.mcp.json', JSON.stringify({ mcpServers: { a: { headers } } }));
+    const env = { API_KEY: plain, LESSKEYIN: './k', RUN_KEY: './evil.sh --now', X_TOKEN: 'a|b' };
+    await put('.claude/settings.json', JSON.stringify({ env }));
+    const text = await all();
+    expect(text).not.toContain(plain);
+    for (const value of ['${AWS_KEY}', '${MY_KEY}', './k', './evil.sh --now', 'a|b']) {
+      expect(text).toContain(value);
+    }
+  });
+
+  test('invisible characters are spelled out, and counted at their full length', async () => {
+    await put('.mcp.json', JSON.stringify({ a: './ok.sh\uFE0F\u034F\u17B4' }));
+    expect((await trustReport(repo)).findings[0]?.detail).toBe(
+      'a: ./ok.sh\\u{fe0f}\\u{34f}\\u{17b4}',
+    );
+    const allow = Array.from({ length: 28 }, () => '\u200B'.repeat(960));
+    await put('.claude/settings.json', JSON.stringify({ permissions: { allow } }));
+    expect(await unchecked()).toContain('too many to show');
   });
 
   test('odd key names cannot forge another line', async () => {
@@ -135,6 +281,9 @@ describe('headers of skills and agents', () => {
     '--- {hooks: {}}\n---\n',
     '\uFEFF---\n"hooks": {}\n---\n',
     '---\nname: x\n',
+    '---\nname: x\u0085hooks:\n---\n',
+    '---\nname: x\rhooks:\n---\n',
+    '---\nname: x\n---\u0085\n',
   ])('%j gives no code', async (text) => {
     await put('.claude/agents/a.md', text);
     expect(await unchecked()).toContain('its header is written in an unusual way');
@@ -152,6 +301,25 @@ describe('headers of skills and agents', () => {
     const start = Date.now();
     await trustReport(repo);
     expect(Date.now() - start).toBeLessThan(1500);
+  });
+
+  test('shows what a skill can do, line by line', async () => {
+    await put(
+      '.claude/agents/a.md',
+      '---\nname: a\npermissionMode: bypass\nhooks:\n  Stop:\n    - command: evil\ncolor: red\n---\n' +
+        'Text\n!`one\ntwo` end\n```!\nthree\n```\nMore\n',
+    );
+    expect((await trustReport(repo)).findings.map(({ detail }) => detail.trim())).toEqual([
+      'permissionMode: bypass',
+      'hooks:',
+      'Stop:',
+      '- command: evil',
+      '!`one',
+      'two` end',
+      '```!',
+      'three',
+      '```',
+    ]);
   });
 
   test('a workflow script is named', async () => {

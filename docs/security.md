@@ -31,8 +31,8 @@ tool servers. It can also allow actions without asking you
   covers the repo's path, its git config and hooks, and the content of every file in its `.claude` folders
   and every `.mcp.json`, so a change in between is refused.
 - Anything it cannot read for certain or show in full, such as a look-alike file name, a link out of the
-  repo or an unusual header, gives no code. You then decide in Claude Code's own prompt. Values that look
-  like secrets are hidden, and it says so.
+  repo or an unusual header, gives no code. You then decide in Claude Code's own prompt.
+- It shows values as they are. Only a plain key or login is hidden, and it says so.
 - It takes one repo. There is no "all", and it refuses worktrees, a repo that holds your home folder and
   a repo whose git data is elsewhere. Trusting a parent folder does not cover the repos in it.
 - It sets one key for that repo in `~/.claude.json`, under the lock Claude Code uses, and reads it back.

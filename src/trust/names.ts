@@ -19,3 +19,9 @@ export async function lookAlikes(
   const found = await Promise.all(missing.map(opens));
   return missing.filter((_, i) => found[i]);
 }
+
+// A folder of plain files that git would still take for a bare repo, and read settings from.
+export function looksBare(entries: Set<string>): boolean {
+  const names = new Set([...entries].map(fold));
+  return names.has('head') && (names.has('commondir') || names.has('objects'));
+}

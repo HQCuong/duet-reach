@@ -113,8 +113,8 @@ server may be crash-looping.
   `.log.1`). `XDG_STATE_HOME` is honoured.
 
 - **Trust:** `on` never trusts a repo by itself. `trust` lists every setting in the repo's `.claude`
-  settings files and `.mcp.json`, in subfolders too, skills and agents that carry hooks, permissions or
-  shell lines, and git settings a clone doesn't write. `node_modules` is not looked into. `trust-confirm`
+  settings files and `.mcp.json`, in subfolders too, the lines of skills and agents that set hooks or permissions or
+  run a shell, and git settings a clone doesn't write. Git hooks and workflow scripts are only named. `node_modules` is not looked into. `trust-confirm`
   takes one repo and the code `trust` showed; if any of those files changed since, it refuses and shows
   them again. See the [security model](./security.md#trusting-a-repo).
 

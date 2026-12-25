@@ -1,5 +1,6 @@
 import { lstat, open, readFile, rename, rm } from 'node:fs/promises';
 import { TrustNotSavedError } from '../errors.js';
+import { strictText } from '../small-file.js';
 import { withLock } from './lock.js';
 
 const LOCK_WAIT_MS = 10_000;
@@ -11,12 +12,9 @@ const isObject = (value: unknown): value is Json =>
 
 // Refuses broken text instead of replacing it, so nothing is lost when it is written back.
 async function readText(file: string): Promise<string> {
-  const bytes = await readFile(file);
-  try {
-    return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
-  } catch {
-    throw new TrustNotSavedError('the file is not valid text');
-  }
+  const text = strictText(await readFile(file));
+  if (text === undefined) throw new TrustNotSavedError('the file is not valid text');
+  return text;
 }
 
 function parse(text: string): Json {

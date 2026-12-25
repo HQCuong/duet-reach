@@ -3,7 +3,7 @@ export const GROUPS = {
   allows: 'Actions it allows without asking you',
   env: 'Environment variables it sets (some can run code or redirect traffic)',
   servers: 'Tool servers it can start (.mcp.json)',
-  extensions: 'Skills, agents, plugins and workflows with commands or permissions of their own',
+  extensions: 'Commands and permissions in its skills, agents and plugins',
   git: 'Unusual git settings and git hooks',
   other: 'Other settings',
 } as const;

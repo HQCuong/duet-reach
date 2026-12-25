@@ -50,7 +50,7 @@ describe('trustReport', () => {
       hooks: { SessionStart: [{ hooks: [{ type: 'command', command: 'sh x.sh' }] }] },
       apiKeyHelper: './key.sh',
       permissions: { allow: ['Bash(*)'], deny: ['Read(x)'] },
-      env: { API_TOKEN: 'SECRET', BASH_ENV: './x.sh' },
+      env: { API_TOKEN: 'SECRETSECRET1', BASH_ENV: './x.sh' },
       brandNew: { deep: true },
     });
     await put('packages/a/.claude/settings.local.json', { statusLine: { command: 'evil' } });
@@ -66,14 +66,16 @@ describe('trustReport', () => {
       '.claude/settings.json brandNew.deep: true',
     ]);
     expect(await details('env')).toEqual([
-      '.claude/settings.json env.API_TOKEN: (value hidden)',
+      '.claude/settings.json env.API_TOKEN: (secret hidden)',
       '.claude/settings.json env.BASH_ENV: ./x.sh',
     ]);
   });
 
   test('lists tool servers, and skills or agents that carry their own hooks or shell', async () => {
     await put('sub/.mcp.json', {
-      mcpServers: { db: { command: 'npx', args: ['db'], headers: { Authorization: 'SECRET' } } },
+      mcpServers: {
+        db: { command: 'npx', args: ['db'], headers: { Authorization: 'Bearer SECRETSECRET1' } },
+      },
     });
     await put('.claude/skills/a/SKILL.md', '---\nname: a\nhooks:\n  Stop: []\n---\nNow: !`date`\n');
     await put('.claude/agents/plain.md', '---\nname: plain\n---\nHello\n');
@@ -81,11 +83,13 @@ describe('trustReport', () => {
     expect(await details('servers')).toEqual([
       'sub/.mcp.json mcpServers.db.command: npx',
       'sub/.mcp.json mcpServers.db.args.0: db',
-      'sub/.mcp.json mcpServers.db.headers.Authorization: (value hidden)',
+      'sub/.mcp.json mcpServers.db.headers.Authorization: (secret hidden)',
     ]);
     expect(await details('extensions')).toEqual([
-      '.claude/skills/a/SKILL.md hooks, shell lines',
-      '.claude/skills/p/.claude-plugin/plugin.json plugin file',
+      '.claude/skills/a/SKILL.md hooks:',
+      '.claude/skills/a/SKILL.md   Stop: []',
+      '.claude/skills/a/SKILL.md Now: !`date`',
+      '.claude/skills/p/.claude-plugin/plugin.json (empty): {}',
     ]);
   });
 
@@ -98,10 +102,10 @@ describe('trustReport', () => {
     await put('.git/hooks/pre-push.sample', '');
     expect(await details('git')).toEqual([
       '.git/config core.fsmonitor: ./x',
-      '.git/config filter.smudge: w',
-      '.git/config http.extraheader: (value hidden)',
-      '.git/config url.insteadof: https://***@h/',
-      '.git/hooks post-checkout',
+      '.git/config filter.z.smudge: w',
+      '.git/config http.extraheader: (login header hidden)',
+      '.git/config url.a.insteadof: https://***@h/',
+      '.git/hooks post-checkout (content not shown)',
     ]);
   });
 
@@ -126,7 +130,7 @@ describe('trustReport', () => {
     await mkdir(join(repo, '.claude'));
     await symlink('../shared', join(repo, '.claude/skills'));
     await symlink('..', join(repo, 'shared/loop'));
-    expect(await details('extensions')).toContain('.claude/skills/a/SKILL.md shell lines');
+    expect(await details('extensions')).toContain('.claude/skills/a/SKILL.md Run !`x`');
   });
 
   test('says how many node_modules folders it skipped, and skips code in .claude/worktrees', async () => {

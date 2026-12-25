@@ -1,76 +1,98 @@
+import { createHash } from 'node:crypto';
 import { lstat, readdir } from 'node:fs/promises';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 import { MAX_CONFIG_BYTES } from '../git-remotes.js';
 import { repoKey } from '../remote-url.js';
-import { readSmallFile } from '../small-file.js';
+import { readSmallBytes, strictText } from '../small-file.js';
 import type { Finding, Parsed } from './findings.js';
 import { gitEntries } from './git-config.js';
 import type { GitEntry } from './git-config.js';
-import { maskUrls } from './visible.js';
+import { gitDirs } from './git-dirs.js';
+import { withoutLogin } from './secrets.js';
 
-const CONFIG = '.git/config';
-const HOOKS = '.git/hooks';
+// Each makes git read settings or hooks from somewhere this preview does not look.
+const ELSEWHERE = ['commondir', 'config.worktree'];
+const LOADS_MORE = /^include(if)?\./;
 
 // What `git init`, `git clone` and common tools write, and settings that only name things.
 const ORDINARY =
-  /^(core\.(repositoryformatversion|filemode|bare|logallrefupdates|ignorecase|precomposeunicode|symlinks)|remote\.(url|fetch|pushurl|tagopt|gh-resolved|promisor|partialclonefilter)|branch\.(remote|merge|rebase|description|pushremote|vscode-merge-base|gh-merge-base|github-pr-owner-number)|user\.(name|email|signingkey)|submodule\.(url|active)|lfs\.repositoryformatversion)$/;
-const SECRET_VALUE = /extraheader|password|token/;
+  /^(core\.(repositoryformatversion|filemode|bare|logallrefupdates|ignorecase|precomposeunicode|symlinks)|remote\.(fetch|tagopt|gh-resolved|promisor|partialclonefilter)|branch\.(merge|rebase|description|vscode-merge-base|gh-merge-base|github-pr-owner-number)|user\.(name|email|signingkey)|lfs\.repositoryformatversion)$/;
 
 export interface GitReport extends Parsed {
   origin: string;
-  // Raw content, for the code only.
+  // Stands for the raw content, for the code only.
   content: string[];
 }
 
-function originOf(entries: GitEntry[]): string {
-  const origin = entries.find((e) => e.name === 'remote.url' && e.subsection === 'origin');
-  if (!origin) return 'none';
-  // Never the raw address: it can hold a token.
-  return repoKey(origin.value) ?? 'set, but not a web or SSH address';
+const isOrigin = ({ name, subsection }: GitEntry) =>
+  name === 'remote.url' && subsection === 'origin';
+
+function isOrdinary({ name, value }: GitEntry): boolean {
+  if (name === 'branch.remote' || name === 'branch.pushremote') return /^[\w.-]+$/.test(value);
+  return ORDINARY.test(name);
 }
 
-function settingFinding({ name, value }: GitEntry): Finding {
-  const shown = SECRET_VALUE.test(name) ? '(value hidden)' : maskUrls(value);
-  return { group: 'git', file: CONFIG, detail: `${name}: ${shown}` };
+function settingFinding(
+  file: string,
+  { section, subsection, key, name, value }: GitEntry,
+): Finding {
+  const path = subsection === '' ? name : `${section}.${subsection}.${key}`;
+  // A saved login header is the one git setting that is only ever a secret.
+  const shown = name === 'http.extraheader' ? '(login header hidden)' : withoutLogin(value);
+  return { group: 'git', file, detail: `${path}: ${shown}` };
 }
 
-async function addConfig(repoPath: string, report: GitReport): Promise<void> {
-  const text = await readSmallFile(join(repoPath, CONFIG), MAX_CONFIG_BYTES);
+interface GitDir {
+  path: string;
+  name: string;
+  main: boolean;
+}
+
+async function addConfig(dir: GitDir, report: GitReport): Promise<void> {
+  const file = `${dir.name}/config`;
+  const bytes = await readSmallBytes(join(dir.path, 'config'), MAX_CONFIG_BYTES);
+  const text = bytes && strictText(bytes);
   const entries = text === undefined ? undefined : gitEntries(text);
   if (text === undefined || !entries) {
-    report.unchecked.push(`${CONFIG} (missing, or written in an unusual way)`);
+    report.unchecked.push(`${file} (missing, or written in an unusual way)`);
     return;
   }
-  report.content.push(text);
-  report.origin = originOf(entries);
-  report.findings.push(
-    ...entries.filter(({ name }) => !ORDINARY.test(name)).map((entry) => settingFinding(entry)),
-  );
-  if (entries.some(({ name }) => /^include(if)?\./.test(name))) {
-    report.unchecked.push(`${CONFIG} (it loads another file)`);
+  report.content.push(file, text);
+  const origin = dir.main ? entries.find(isOrigin) : undefined;
+  // Never the raw address: it can hold a token.
+  if (origin) report.origin = repoKey(origin.value) ?? 'set, but not a web or SSH address';
+  const unusual = entries.filter((entry) => entry !== origin && !isOrdinary(entry));
+  report.findings.push(...unusual.map((entry) => settingFinding(file, entry)));
+  if (entries.some(({ name }) => LOADS_MORE.test(name))) {
+    report.unchecked.push(`${file} (it loads another file)`);
   }
 }
 
-async function addHooks(repoPath: string, report: GitReport): Promise<void> {
-  const names = await readdir(join(repoPath, HOOKS)).catch((error: NodeJS.ErrnoException) => {
-    if (error.code !== 'ENOENT') report.unchecked.push(`${HOOKS} (cannot be read)`);
+async function addHooks(dir: GitDir, report: GitReport): Promise<void> {
+  const file = `${dir.name}/hooks`;
+  const names = await readdir(join(dir.path, 'hooks')).catch((error: NodeJS.ErrnoException) => {
+    if (error.code !== 'ENOENT') report.unchecked.push(`${file} (cannot be read)`);
     return [];
   });
   for (const name of names.filter((hook) => !hook.endsWith('.sample')).sort()) {
-    const text = await readSmallFile(join(repoPath, HOOKS, name), MAX_CONFIG_BYTES);
-    if (text === undefined) report.unchecked.push(`${HOOKS}/${name} (cannot be read)`);
-    report.content.push(name, text ?? '');
-    report.findings.push({ group: 'git', file: HOOKS, detail: name });
+    const bytes = await readSmallBytes(join(dir.path, 'hooks', name), MAX_CONFIG_BYTES);
+    if (!bytes) report.unchecked.push(`${file}/${name} (cannot be read)`);
+    else report.content.push(file, name, createHash('sha256').update(bytes).digest('hex'));
+    report.findings.push({ group: 'git', file, detail: `${name} (content not shown)` });
   }
 }
 
-export async function gitReport(repoPath: string): Promise<GitReport> {
-  const report: GitReport = { origin: 'unknown', findings: [], unchecked: [], content: [] };
-  await addConfig(repoPath, report);
-  await addHooks(repoPath, report);
-  // A main checkout has no such file; with one, git reads its settings and hooks elsewhere.
-  if (await lstat(join(repoPath, '.git', 'commondir')).catch(() => undefined)) {
-    report.unchecked.push('.git/commondir (its git data is kept in another folder)');
+export async function gitReport(repoPath: string, nested: string[]): Promise<GitReport> {
+  const { dirs, unchecked } = await gitDirs(repoPath, nested);
+  const report: GitReport = { origin: 'none', findings: [], unchecked, content: [] };
+  for (const [i, path] of dirs.entries()) {
+    const dir = { path, name: relative(repoPath, path), main: i === 0 };
+    await addConfig(dir, report);
+    await addHooks(dir, report);
+    for (const name of ELSEWHERE) {
+      const there = await lstat(join(path, name)).catch(() => undefined);
+      if (there) report.unchecked.push(`${dir.name}/${name} (git settings kept in another place)`);
+    }
   }
   return report;
 }

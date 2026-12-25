@@ -3,6 +3,9 @@ const ENTRY = /^[ \t]*([A-Za-z][A-Za-z0-9-]*)[ \t]*(?:=([^\r]*))?$/;
 const SKIPPABLE = /^[ \t]*(?:[#;].*)?$/;
 
 export interface GitEntry {
+  section: string;
+  key: string;
+  // section.key, without the subsection
   name: string;
   subsection: string;
   value: string;
@@ -26,7 +29,8 @@ export function gitEntries(config: string): GitEntry[] | undefined {
     const entry = ENTRY.exec(rest);
     if (!entry || rest.endsWith('\\')) return undefined;
     const value = (entry[2] ?? '').trim().replace(/^"(.*)"$/, '$1');
-    entries.push({ name: `${section}.${(entry[1] ?? '').toLowerCase()}`, subsection, value });
+    const key = (entry[1] ?? '').toLowerCase();
+    entries.push({ section, key, name: `${section}.${key}`, subsection, value });
   }
   return entries;
 }
