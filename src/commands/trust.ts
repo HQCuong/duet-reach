@@ -6,6 +6,7 @@ import { UntrustableError, UsageError } from '../errors.js';
 import { preview } from '../trust/preview.js';
 import { trustReport } from '../trust/report.js';
 import { repoTrust } from '../trust/repo-trust.js';
+import { trustKey } from '../trust/root.js';
 import { saveTrust } from '../trust/store.js';
 import { failed } from './context.js';
 import type { Ctx, Result } from './context.js';
@@ -34,7 +35,7 @@ async function findTrustTarget(ctx: Ctx, id: string): Promise<Target> {
   if (home === root || home.startsWith(root + sep)) {
     throw new UntrustableError(repo.id, 'it holds your home folder');
   }
-  if (root !== repo.path.normalize('NFC')) {
+  if (root !== trustKey(repo.path)) {
     throw new UntrustableError(repo.id, `it is a worktree and uses the trust of ${root}`);
   }
   if (!(await lstat(join(repo.path, '.git'))).isDirectory()) {

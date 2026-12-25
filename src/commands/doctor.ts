@@ -4,6 +4,7 @@ import { TRUST_UNKNOWN_MESSAGE, checkClaude, checkPlatform, trustCheck } from '.
 import type { Check } from '../preflight.js';
 import { managedServices } from '../managed-services.js';
 import { repoTrust } from '../trust/repo-trust.js';
+import { trustKey } from '../trust/root.js';
 import type { RepoTrust } from '../trust/repo-trust.js';
 import { formatCheck } from './checks.js';
 import { failed } from './context.js';
@@ -42,8 +43,13 @@ async function allReposTrustCheck(ctx: Ctx, trust: Trust): Promise<Check> {
   if (repos.length === 0) {
     return { name: 'trust-all', ok: true, message: 'No repos found to check.' };
   }
-  const verdicts = await Promise.all(repos.map(async ({ path }) => (await trust(path)).verdict));
-  const missing = repos.filter((_, i) => verdicts[i] === 'untrusted').map((repo) => repo.id);
+  const trusts = await Promise.all(repos.map(({ path }) => trust(path)));
+  // A worktree is left out: it is its main checkout that needs trust.
+  const missing = repos
+    .filter(
+      (repo, i) => trusts[i]?.verdict === 'untrusted' && trusts[i].root === trustKey(repo.path),
+    )
+    .map((repo) => repo.id);
   if (missing.length === 0) {
     return { name: 'trust-all', ok: true, message: `All ${repos.length} repos are trusted.` };
   }

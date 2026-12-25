@@ -9,6 +9,16 @@ type Json = Record<string, unknown>;
 const isObject = (value: unknown): value is Json =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
+// Refuses broken text instead of replacing it, so nothing is lost when it is written back.
+async function readText(file: string): Promise<string> {
+  const bytes = await readFile(file);
+  try {
+    return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
+  } catch {
+    throw new TrustNotSavedError('the file is not valid text');
+  }
+}
+
 function parse(text: string): Json {
   let data: unknown;
   try {
@@ -50,14 +60,14 @@ async function replace(file: string, before: string, after: string): Promise<voi
   const { mode } = await lstat(file);
   try {
     await writeSynced(temp, after, mode & 0o777);
-    if ((await readFile(file, 'utf8')) !== before) {
+    if ((await readText(file)) !== before) {
       throw new TrustNotSavedError('it changed at the same moment');
     }
     await rename(temp, file);
   } finally {
     await rm(temp, { force: true });
   }
-  if ((await readFile(file, 'utf8')) !== after) {
+  if ((await readText(file)) !== after) {
     throw new TrustNotSavedError('it changed again right after saving');
   }
 }
@@ -67,7 +77,7 @@ export async function saveTrust(file: string, root: string, waitMs = LOCK_WAIT_M
   const info = await lstat(file).catch(() => undefined);
   if (!info?.isFile()) throw new TrustNotSavedError('the file is missing or is a link');
   await withLock(file, waitMs, async () => {
-    const before = await readFile(file, 'utf8');
+    const before = await readText(file);
     await replace(file, before, withTrust(before, root));
   });
 }

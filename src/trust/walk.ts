@@ -1,9 +1,12 @@
 import type { Dirent } from 'node:fs';
 import { readdir, realpath, stat } from 'node:fs/promises';
 import { basename, join, relative, sep } from 'node:path';
+import { lookAlikes } from './names.js';
 
 const MAX_FOLDERS = 50_000;
 const SKIPPED = new Set(['.git', 'node_modules']);
+const SPECIAL = ['.claude', '.mcp.json'];
+const SETTINGS = ['settings.json', 'settings.local.json'];
 
 export interface ConfigFiles {
   files: string[];
@@ -11,53 +14,63 @@ export interface ConfigFiles {
   skippedModules: number;
 }
 
-// Finds every .mcp.json and everything under a .claude folder, at any depth. Names are compared
-// without case, because macOS opens ".Claude" as ".claude".
+interface Folder {
+  path: string;
+  // Real paths from the repo down to here, to notice a link that leads back up.
+  parents: string[];
+  inClaude: boolean;
+}
+
+// Finds every .mcp.json and everything under a .claude folder, at any depth. Files keep the path
+// they were reached by, because Claude Code gives them their role by that path.
 export async function configFiles(repoPath: string): Promise<ConfigFiles> {
   const found: ConfigFiles = { files: [], unchecked: [], skippedModules: 0 };
-  const visited = new Set<string>();
-  const rel = (path: string) => relative(repoPath, path);
-  const inRepo = (path: string) => path === repoPath || path.startsWith(repoPath + sep);
+  let folders = 0;
+  const unchecked = (path: string, reason: string) =>
+    found.unchecked.push(`${relative(repoPath, path) || '.'} (${reason})`);
 
-  async function visitLink(path: string): Promise<void> {
+  async function visitLink(path: string, folder: Folder): Promise<void> {
     const target = await realpath(path).catch(() => undefined);
-    if (target === undefined || !inRepo(target)) {
-      found.unchecked.push(`${rel(path)} (a link that leaves the repo or is broken)`);
-    } else if ((await stat(target)).isDirectory()) await visitFolder(path, target, true);
-    else found.files.push(rel(path));
+    if (!target?.startsWith(repoPath + sep) && target !== repoPath) {
+      return void unchecked(path, 'a link that leaves the repo or is broken');
+    }
+    if (!(await stat(target)).isDirectory()) return void found.files.push(relative(repoPath, path));
+    if (folder.parents.includes(target)) return void unchecked(path, 'a link to a folder above it');
+    await visitFolder({ path, parents: [...folder.parents, target], inClaude: true });
   }
 
-  async function visitEntry(folder: string, entry: Dirent, inClaude: boolean): Promise<void> {
-    const path = join(folder, entry.name);
-    const name = entry.name.toLowerCase();
-    const relevant = inClaude || name === '.claude' || name === '.mcp.json';
+  async function visitEntry(folder: Folder, entry: Dirent): Promise<void> {
+    const path = join(folder.path, entry.name);
+    const relevant = folder.inClaude || SPECIAL.includes(entry.name);
     if (entry.isDirectory()) {
-      if (entry.name === 'node_modules') found.skippedModules += 1;
-      if (SKIPPED.has(entry.name)) return;
+      if (!folder.inClaude && SKIPPED.has(entry.name)) {
+        if (entry.name === 'node_modules') found.skippedModules += 1;
+        return;
+      }
       // Claude Code keeps whole checkouts in .claude/worktrees; only their own config counts.
-      const worktrees = name === 'worktrees' && basename(folder).toLowerCase() === '.claude';
-      await visitFolder(path, path, (inClaude && !worktrees) || name === '.claude');
-    } else if (relevant && entry.isSymbolicLink()) await visitLink(path);
-    else if (relevant) found.files.push(rel(path));
+      const worktrees = entry.name === 'worktrees' && basename(folder.path) === '.claude';
+      const real = join(folder.parents.at(-1) ?? repoPath, entry.name);
+      const inClaude = (folder.inClaude && !worktrees) || entry.name === '.claude';
+      await visitFolder({ path, parents: [...folder.parents, real], inClaude });
+    } else if (relevant && entry.isSymbolicLink()) await visitLink(path, folder);
+    else if (relevant) found.files.push(relative(repoPath, path));
   }
 
-  async function visitFolder(path: string, real: string, inClaude: boolean): Promise<void> {
-    const key = `${inClaude}:${real}`;
-    if (visited.has(key)) return;
-    visited.add(key);
-    if (visited.size > MAX_FOLDERS) {
-      if (visited.size === MAX_FOLDERS + 1) found.unchecked.push('the repo has too many folders');
-      return;
+  async function visitFolder(folder: Folder): Promise<void> {
+    folders += 1;
+    if (folders === MAX_FOLDERS + 1) unchecked(repoPath, 'too many folders');
+    if (folders > MAX_FOLDERS) return;
+    const entries = await readdir(folder.path, { withFileTypes: true }).catch(() => undefined);
+    if (!entries) return void unchecked(folder.path, 'cannot be read');
+    const names = new Set(entries.map((entry) => entry.name));
+    const special = basename(folder.path) === '.claude' ? [...SPECIAL, ...SETTINGS] : SPECIAL;
+    for (const name of await lookAlikes(folder.path, names, special)) {
+      unchecked(folder.path, `holds a file or folder whose name passes for ${name}`);
     }
-    const entries = await readdir(path, { withFileTypes: true }).catch(() => undefined);
-    if (!entries) {
-      found.unchecked.push(`${rel(path) || '.'} (cannot be read)`);
-      return;
-    }
-    for (const entry of entries) await visitEntry(path, entry, inClaude);
+    for (const entry of entries) await visitEntry(folder, entry);
   }
 
-  await visitFolder(repoPath, repoPath, false);
+  await visitFolder({ path: repoPath, parents: [repoPath], inClaude: false });
   found.files.sort();
   found.unchecked.sort();
   return found;

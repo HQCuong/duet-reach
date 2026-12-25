@@ -96,6 +96,17 @@ describe('saveTrust', () => {
     await expect(saveTrust(file, REPO)).rejects.toThrow('missing or is a link');
   });
 
+  test('refuses broken text instead of replacing it', async () => {
+    const bytes = Buffer.concat([
+      Buffer.from('{\n  "a": "'),
+      Buffer.from([0xff]),
+      Buffer.from('"\n}'),
+    ]);
+    await writeFile(file, bytes);
+    await expect(saveTrust(file, REPO)).rejects.toThrow('not valid text');
+    expect(await readFile(file)).toEqual(bytes);
+  });
+
   test('a refused file is left as it was and unlocked', async () => {
     await writeFile(file, '{"projects":{}}');
     await expect(saveTrust(file, REPO)).rejects.toThrow('not in the format');

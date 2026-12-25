@@ -26,8 +26,10 @@ async function mainCheckout(worktree: string): Promise<string | undefined> {
   return basename(commonDir) === '.git' ? dirname(commonDir) : commonDir;
 }
 
+export const trustKey = (path: string) => path.normalize('NFC');
+
 // The key Claude Code saves trust under: the repo's own folder, or the main checkout of a worktree.
 export async function trustRoot(repoPath: string): Promise<string> {
   const root = (await mainCheckout(repoPath).catch(() => undefined)) ?? repoPath;
-  return root.normalize('NFC');
+  return trustKey(root);
 }

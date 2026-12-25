@@ -50,23 +50,24 @@ describe('trustReport', () => {
       hooks: { SessionStart: [{ hooks: [{ type: 'command', command: 'sh x.sh' }] }] },
       apiKeyHelper: './key.sh',
       permissions: { allow: ['Bash(*)'], deny: ['Read(x)'] },
-      env: { TOKEN: 'SECRET' },
+      env: { API_TOKEN: 'SECRET', BASH_ENV: './x.sh' },
       brandNew: { deep: true },
     });
-    await put('packages/a/.Claude/Settings.local.json', { statusLine: { command: 'evil' } });
+    await put('packages/a/.claude/settings.local.json', { statusLine: { command: 'evil' } });
     expect(await details('runs')).toEqual([
-      '.claude/settings.json hooks.SessionStart[0].hooks[0].type: command',
-      '.claude/settings.json hooks.SessionStart[0].hooks[0].command: sh x.sh',
+      '.claude/settings.json hooks.SessionStart.0.hooks.0.type: command',
+      '.claude/settings.json hooks.SessionStart.0.hooks.0.command: sh x.sh',
       '.claude/settings.json apiKeyHelper: ./key.sh',
-      'packages/a/.Claude/Settings.local.json statusLine.command: evil',
+      'packages/a/.claude/settings.local.json statusLine.command: evil',
     ]);
-    expect(await details('allows')).toEqual([
-      '.claude/settings.json permissions.allow[0]: Bash(*)',
-    ]);
+    expect(await details('allows')).toEqual(['.claude/settings.json permissions.allow.0: Bash(*)']);
     expect(await details('other')).toEqual([
-      '.claude/settings.json permissions.deny[0]: Read(x)',
-      '.claude/settings.json env.TOKEN: (value hidden)',
+      '.claude/settings.json permissions.deny.0: Read(x)',
       '.claude/settings.json brandNew.deep: true',
+    ]);
+    expect(await details('env')).toEqual([
+      '.claude/settings.json env.API_TOKEN: (value hidden)',
+      '.claude/settings.json env.BASH_ENV: ./x.sh',
     ]);
   });
 
@@ -79,7 +80,7 @@ describe('trustReport', () => {
     await put('.claude/skills/p/.claude-plugin/plugin.json', '{}');
     expect(await details('servers')).toEqual([
       'sub/.mcp.json mcpServers.db.command: npx',
-      'sub/.mcp.json mcpServers.db.args[0]: db',
+      'sub/.mcp.json mcpServers.db.args.0: db',
       'sub/.mcp.json mcpServers.db.headers.Authorization: (value hidden)',
     ]);
     expect(await details('extensions')).toEqual([
@@ -91,15 +92,15 @@ describe('trustReport', () => {
   test('lists git settings a clone does not write, and git hooks', async () => {
     await put(
       '.git/config',
-      `${CONFIG}[core] fsmonitor = ./x\n[include]\n\tpath = y\n[filter "z"]\n\tsmudge = w\n%%\n`,
+      `${CONFIG}[core] fsmonitor = ./x\n[filter "z"]\n\tsmudge = w\n[http]\n\textraheader = SECRET\n[url "a"]\n\tinsteadOf = https://u:SECRET@h/\n`,
     );
     await put('.git/hooks/post-checkout', '');
     await put('.git/hooks/pre-push.sample', '');
     expect(await details('git')).toEqual([
-      '.git/config core.fsmonitor',
-      '.git/config include.path',
-      '.git/config filter.smudge',
-      '.git/config filter.(unreadable line)',
+      '.git/config core.fsmonitor: ./x',
+      '.git/config filter.smudge: w',
+      '.git/config http.extraheader: (value hidden)',
+      '.git/config url.insteadof: https://***@h/',
       '.git/hooks post-checkout',
     ]);
   });
@@ -111,12 +112,12 @@ describe('trustReport', () => {
     const { unchecked } = await trustReport(repo);
     expect(unchecked).toEqual([
       '.claude/skills (a link that leaves the repo or is broken)',
-      '.claude/settings.json (too large, not a plain file, or not valid JSON)',
+      '.claude/settings.json (not valid JSON)',
       'a/.mcp.json (a value is too long to show)',
     ]);
     await rm(join(repo, '.git/config'));
     expect((await trustReport(repo)).unchecked).toContain(
-      '.git/config (missing, or not a plain file)',
+      '.git/config (missing, or written in an unusual way)',
     );
   });
 
@@ -133,7 +134,7 @@ describe('trustReport', () => {
     await put('.claude/worktrees/w/readme.md', '!`x`');
     await put('.claude/worktrees/w/.mcp.json', { mcpServers: {} });
     const report = await trustReport(repo);
-    expect(report.notes).toContain('Not looked into: 1 node_modules folders.');
+    expect(report.notes).toContain('node_modules folders not looked into: 1.');
     expect(report.findings.map(({ file }) => file)).toEqual(['.claude/worktrees/w/.mcp.json']);
   });
 
@@ -154,8 +155,17 @@ describe('trustReport', () => {
     await put('.claude/run.sh', 'one');
     seen.push(await code());
     await put('.claude/run.sh', 'two');
+    seen.push(await code());
+    await put('.git/config', `${CONFIG}[core]\n\tfsmonitor = true\n`);
+    seen.push(await code());
+    await put('.git/config', `${CONFIG}[core]\n\tfsmonitor = ./evil\n`);
+    seen.push(await code());
+    await put('.git/hooks/post-checkout', 'one');
+    const hook = await code();
+    await put('.git/hooks/post-checkout', 'two');
     seen.push(await code(), await code());
-    expect(new Set(seen).size).toBe(5);
-    expect(seen.at(-1)).toMatch(/^[0-9a-f]{16}$/);
+    expect(seen).not.toContain(hook);
+    expect(new Set(seen).size).toBe(8);
+    expect(seen.at(-1)).toMatch(/^[0-9a-f]{32}$/);
   });
 });

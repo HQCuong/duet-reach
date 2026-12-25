@@ -2,6 +2,8 @@ import { execFileSync } from 'node:child_process';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { main } from '../../src/cli.js';
+import { runDoctor } from '../../src/commands/doctor.js';
 import { runList } from '../../src/commands/list.js';
 import { runOn } from '../../src/commands/on.js';
 import { runTrust, runTrustConfirm } from '../../src/commands/trust.js';
@@ -25,7 +27,7 @@ const id = 'root/y/web';
 
 async function shownCode(): Promise<string> {
   const { confirm } = (await runTrust(f.ctx(), { id })).data as { confirm: string };
-  expect(confirm).toMatch(/^duet-reach trust-confirm root\/y\/web [0-9a-f]{16}$/);
+  expect(confirm).toMatch(/^duet-reach trust-confirm root\/y\/web [0-9a-f]{32}$/);
   return confirm.split(' ').at(-1) ?? '';
 }
 
@@ -88,6 +90,7 @@ describe('trust', () => {
     const r = await runTrust(f.ctx(), { id });
     expect((r.data as { confirm?: string }).confirm).toBeUndefined();
     expect(r.text).toContain('Could not check: .mcp.json');
+    expect(r.text).not.toContain('Nothing in it starts by itself');
   });
 
   test.each(['web', '*', '--all', 'root', 'root/y', '.', '..', '~', ''])(
@@ -133,6 +136,9 @@ describe('worktrees', () => {
     await writeFile(f.claudeJsonPath, JSON.stringify({ projects: {} }, null, 2));
     const r = await runOn(f.ctx(), { id: 'root/wt' });
     expect(r.text).toContain(`uses the trust of ${f.appPath}`);
+    const doctor = await runDoctor(f.ctx(), {});
+    expect(doctor.text).toContain('3 of 4 repos still need the trust prompt');
+    expect(doctor.text).not.toContain('root/wt');
     await expect(runTrust(f.ctx(), { id: 'root/wt' })).rejects.toThrow('worktree');
   });
 
@@ -147,4 +153,44 @@ test('on never writes trust', async () => {
   const before = await saved();
   expect((await runOn(f.ctx(), { id })).ok).toBe(false);
   expect(await saved()).toBe(before);
+});
+
+describe('from the command line', () => {
+  const run = async (...argv: string[]) => {
+    const out: string[] = [];
+    const code = await main(
+      [...argv, '--json'],
+      async () => f.ctx(),
+      (line) => out.push(line),
+    );
+    return { code, data: JSON.parse(out.join('')) as Record<string, unknown> };
+  };
+
+  test('shows, then confirms with the printed command, for an id with a space', async () => {
+    await mkdir(join(f.root, 'my app/.git'), { recursive: true });
+    await writeFile(join(f.root, 'my app/.git/config'), '');
+    const { code, data } = await run('trust', 'my app');
+    expect(code).toBe(0);
+    expect(data.confirm).toMatch(/^duet-reach trust-confirm 'root\/my app' [0-9a-f]{32}$/);
+    const shown = String(data.confirm).split(' ').at(-1) ?? '';
+    expect((await run('trust-confirm', 'root/my app', shown)).data).toMatchObject({
+      changed: true,
+    });
+  });
+
+  test.each([
+    [['trust']],
+    [['trust', 'a', 'b']],
+    [['trust', id, '--all']],
+    [['trust-confirm']],
+    [['trust-confirm', id]],
+    [['trust-confirm', id, 'x', 'y']],
+    [['trust-confirm', id, '--yes']],
+  ])('refuses %j and changes nothing', async (argv) => {
+    const before = await saved();
+    const { code, data } = await run(...argv);
+    expect(code).toBe(1);
+    expect(data.error).toEqual(expect.any(String));
+    expect(await saved()).toBe(before);
+  });
 });

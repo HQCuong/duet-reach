@@ -1,12 +1,17 @@
 export const MAX_SHOWN = 1000;
 
-// Repo text ends up in a chat: hidden or reordering characters are spelled out, and a cut is said.
+// Control, format and separator characters, odd spaces, and letters that draw nothing.
+const HIDDEN = /[\p{C}\p{Zl}\p{Zp}\u115F\u1160\u2800\u3164\uFFA0]|[^\S ]/gu;
+
+// Repo text ends up in a chat: hidden or reordering characters are spelled out.
 export function visible(text: string): string {
-  const cut = text.length > MAX_SHOWN;
-  const shown = cut ? text.slice(0, MAX_SHOWN) : text;
-  const escaped = shown.replace(
-    /[\p{C}\p{Zl}\p{Zp}]/gu,
-    (char) => `\\u{${(char.codePointAt(0) ?? 0).toString(16)}}`,
-  );
-  return cut ? `${escaped}… (${text.length - MAX_SHOWN} more characters not shown)` : escaped;
+  const shown = text.length > MAX_SHOWN ? `${text.slice(0, MAX_SHOWN)}… (cut)` : text;
+  return shown.replace(HIDDEN, (char) => `\\u{${(char.codePointAt(0) ?? 0).toString(16)}}`);
+}
+
+// Only plain characters are masked, so nothing a shell would run can hide behind the mask.
+export function maskUrls(text: string): string {
+  return text
+    .replace(/:\/\/[\w.~%+:-]+@/g, '://***@')
+    .replace(/([?&][\w.-]+=)[\w.~%+-]+/g, '$1***');
 }

@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
 import { shellArg } from './shell-arg.js';
-import { trustRoot } from './trust/root.js';
+import { trustKey, trustRoot } from './trust/root.js';
 import { isExecutableFile } from './which.js';
 
 export interface Check {
@@ -68,7 +68,7 @@ export interface TrustSubject {
 }
 
 function untrustedMessage({ id, path }: TrustSubject, root: string): string {
-  if (root !== path.normalize('NFC')) {
+  if (root !== trustKey(path)) {
     return `${id} is a worktree and uses the trust of ${root}, which is not trusted yet. Trust that repo first.`;
   }
   return `${id} is not trusted yet. Run "duet-reach trust ${shellArg(id)}" to see what trusting it turns on.`;
@@ -79,7 +79,7 @@ export function trustCheck(result: TrustLookup, repo: TrustSubject, root: string
   if (result === 'untrusted') {
     return { name: 'trust', ok: false, message: untrustedMessage(repo, root) };
   }
-  return { name: 'trust', ok: false, message: TRUST_UNKNOWN_MESSAGE };
+  return { name: 'trust', ok: false, message: `${repo.id}: ${TRUST_UNKNOWN_MESSAGE}` };
 }
 
 export async function checkTrust(

@@ -28,17 +28,20 @@ tool servers. It can also allow actions without asking you
 ([Claude Code's docs](https://code.claude.com/docs/en/permissions#project-allow-rules-and-workspace-trust)).
 
 - `duet-reach trust <id>` only reads and shows. `duet-reach trust-confirm <id> <code>` writes. The code
-  covers the repo's path, its git config and the content of every Claude Code file in it, so a change
-  in between is refused.
+  covers the repo's path, its git config and hooks, and the content of every file in its `.claude` folders
+  and every `.mcp.json`, so a change in between is refused.
+- Anything it cannot read for certain or show in full, such as a look-alike file name, a link out of the
+  repo or an unusual header, gives no code. You then decide in Claude Code's own prompt. Values that look
+  like secrets are hidden, and it says so.
 - It takes one repo. There is no "all", and it refuses worktrees, a repo that holds your home folder and
   a repo whose git data is elsewhere. Trusting a parent folder does not cover the repos in it.
 - It sets one key for that repo in `~/.claude.json`, under the lock Claude Code uses, and reads it back.
   If the file is not in the format Claude Code writes, it changes nothing.
 - **The code is not proof that a person agreed.** Whoever can run `trust` can read it and run
-  `trust-confirm`. Your approval is what protects you, so make Claude Code ask for it every time: add
-  the `ask` rule from [Locking down](./duet.md#locking-down-the-entry-point-session) and never
-  allow `duet-reach *`.
-- It shows settings, not the scripts they start, and cannot say whether a command is safe. Trust also
+  `trust-confirm`. Your approval is what protects you, so make Claude Code ask for it every time: put
+  the `ask` rule from [Locking down](./duet.md#locking-down-the-entry-point-session) in
+  `~/.claude/settings.json`, so it holds in every session on this Mac, and never allow `duet-reach *`.
+- It shows settings, not the scripts or plugin folders they point to, and cannot say whether a command is safe. Trust also
   covers what the repo brings in later, for example after a `git pull`.
 - To take trust back, turn the repo off and set `hasTrustDialogAccepted` to `false` for its folder in
   `~/.claude.json`.
