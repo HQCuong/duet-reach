@@ -40,7 +40,8 @@ tool servers. It can also allow actions without asking you
   If the file is not in the format Claude Code writes, it changes nothing.
 - **The code is not proof that a person agreed.** Whoever can run `trust` can read it and run
   `trust-confirm`. Your approval is what protects you. `init` and `duet-reach protect` add the `ask` rule
-  `Bash(*trust-confirm*)` to `~/.claude/settings.json`, so Claude Code asks you in every session on this Mac,
+  `Bash(*trust-confirm*)` to `~/.claude/settings.json`, so Claude Code asks you in every session on this Mac (in the session that runs the command, not in your
+  Duet chat),
   and `trust-confirm` refuses while that rule is missing. Never allow `duet-reach *`.
 - The rule stops a mistake, not an attacker: a session that may edit your settings, or run any program without
   asking, can get around it. It covers the Bash tool only.

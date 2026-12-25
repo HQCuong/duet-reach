@@ -107,6 +107,7 @@ const TRUSTED_ARGUMENT = new Set([
   'UntrustableError',
   'TrustNotSavedError',
   'AskRuleError',
+  'NotARepoError',
 ]);
 
 describe('every error that takes user input redacts it', () => {

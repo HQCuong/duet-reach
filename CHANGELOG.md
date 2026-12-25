@@ -15,7 +15,9 @@ releases may include breaking changes, which are always called out below.
   messaging it before restarting anything or using a cloud session.
 - `duet-reach trust <id>` shows a repo's git origin and what trusting it turns on, and changes nothing.
   `duet-reach trust-confirm <id> <code>` then trusts that one repo, so a new repo no longer needs a
-  terminal.
+  terminal. Claude Code's approval question shows in the entry-point session, not in the Duet chat, so the
+  skill has Duet send you a link to it.
+- For a folder that is not a git repo yet, `on`, `trust` and `status` say so and suggest `git init`.
 - `duet-reach protect` adds one `ask` rule to `~/.claude/settings.json`, so Claude Code always asks you before
   a repo is trusted. `init` does it too. **If you set up duet-reach before this version, run it once:**
   `trust-confirm` refuses without the rule, and `doctor` warns. Run `duet-reach protect --remove` before you

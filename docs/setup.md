@@ -48,7 +48,8 @@ You only need this for repos you will actually use. `duet-reach list` shows `unt
 ones still missing it, `duet-reach doctor` counts them and names the first three, and `duet-reach on` refuses them with the
 same instruction. Git worktrees use the trust of their main checkout.
 
-A new folder is only found once it is a git repo: run `git init` in it first.
+A new folder can be used once it is a git repo. Until then `on` and `trust` say so and suggest `git init`;
+duet-reach never runs it for you.
 
 **3. Tell duet-reach where your repos are.**
 

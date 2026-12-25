@@ -25,6 +25,15 @@ export class UnknownRepoError extends DuetReachError {
   }
 }
 
+// Takes the folder's own id and path, never what was typed.
+export class NotARepoError extends DuetReachError {
+  constructor(id: string, path: string) {
+    super(
+      `${id} is a folder, but not a git repo yet (${path}). Run "git init" in it, then try again.`,
+    );
+  }
+}
+
 // Takes the normalised key, never the raw link; a key a malformed link could have filled with a
 // credential is left out.
 export class NoRemoteMatchError extends DuetReachError {

@@ -148,7 +148,8 @@ commands:
 ```
 
 Keep `trust-confirm` out of `allow`, and don't allow `duet-reach *`: that command trusts a repo, so you
-must approve it each time. The `ask` rule makes Claude Code ask you even in auto mode
+must approve it each time. **The question shows in the entry-point session itself, not in your Duet chat.**
+Open that session to approve; the skill has Duet send you its link. The `ask` rule makes Claude Code ask you even in auto mode
 ([docs](https://code.claude.com/docs/en/permissions)). `duet-reach init` or `duet-reach protect` adds the
 same rule to `~/.claude/settings.json`, for your other sessions.
 

@@ -11,7 +11,7 @@ export type { Repo } from './repo-id.js';
 const SKIPPED_DIRS = new Set(['node_modules']);
 const MARKER_READ_LIMIT = 4096;
 
-async function tryRealpath(path: string): Promise<string | undefined> {
+export async function tryRealpath(path: string): Promise<string | undefined> {
   try {
     return await realpath(path);
   } catch {
@@ -32,7 +32,7 @@ async function readHead(file: string): Promise<string> {
 
 // A .git that is neither a directory nor a regular file (FIFO, device) is
 // still a repo marker but is never opened, so it cannot hang the scan.
-async function readMarker(dir: string): Promise<{ worktree: boolean } | undefined> {
+export async function readMarker(dir: string): Promise<{ worktree: boolean } | undefined> {
   const marker = join(dir, '.git');
   try {
     const info = await stat(marker);
@@ -47,7 +47,7 @@ function isPlainName(name: string): boolean {
   return !name.startsWith('.') && !SKIPPED_DIRS.has(name) && !hasUnsafeText(name);
 }
 
-async function subdirectories(dir: string): Promise<string[]> {
+export async function subdirectories(dir: string): Promise<string[]> {
   try {
     const entries = await readdir(dir, { withFileTypes: true });
     return entries
