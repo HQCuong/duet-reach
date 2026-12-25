@@ -32,7 +32,8 @@ tool servers. It can also allow actions without asking you
   and every `.mcp.json`, so a change in between is refused.
 - Anything it cannot read for certain or show in full, such as a look-alike file name, a link out of the
   repo or an unusual header, gives no code. You then decide in Claude Code's own prompt.
-- It shows values as they are. Only a plain key or login is hidden, and it says so.
+- It shows values as they are, so a key someone saved in the repo's settings appears in the chat too. Only
+  a login in a web address or a login header is hidden, and it says so.
 - It takes one repo. There is no "all", and it refuses worktrees, a repo that holds your home folder and
   a repo whose git data is elsewhere. Trusting a parent folder does not cover the repos in it.
 - It sets one key for that repo in `~/.claude.json`, under the lock Claude Code uses, and reads it back.
@@ -41,7 +42,7 @@ tool servers. It can also allow actions without asking you
   `trust-confirm`. Your approval is what protects you, so make Claude Code ask for it every time: put
   the `ask` rule from [Locking down](./duet.md#locking-down-the-entry-point-session) in
   `~/.claude/settings.json`, so it holds in every session on this Mac, and never allow `duet-reach *`.
-- It shows settings, not the scripts or plugin folders they point to, and cannot say whether a command is safe. Trust also
+- It shows settings, not the scripts or plugin folders they point to and not what is in `node_modules`, and cannot say whether a command is safe. Trust also
   covers what the repo brings in later, for example after a `git pull`.
 - To take trust back, turn the repo off and set `hasTrustDialogAccepted` to `false` for its folder in
   `~/.claude.json`.

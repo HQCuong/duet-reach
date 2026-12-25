@@ -69,7 +69,8 @@ export async function configFiles(repoPath: string): Promise<ConfigFiles> {
   async function visitEntry(folder: Folder, entry: Dirent): Promise<void> {
     const path = join(folder.path, entry.name);
     const relevant = folder.inClaude || SPECIAL.includes(entry.name);
-    if (entry.name === 'node_modules' && !entry.isDirectory()) found.skippedModules += 1;
+    if (entry.name === 'node_modules' && !entry.isDirectory() && !folder.inClaude)
+      found.skippedModules += 1;
     else if (entry.isDirectory()) await visitSubfolder(path, folder, entry.name);
     else if (entry.isSymbolicLink()) await visitLink(path, folder, relevant);
     else if (relevant) found.files.push(relative(repoPath, path));

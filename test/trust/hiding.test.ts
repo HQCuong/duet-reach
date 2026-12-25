@@ -94,8 +94,38 @@ describe('folders not looked into', () => {
     await symlink('../other', join(repo, 'node_modules'));
     expect(await trustReport(repo)).toMatchObject({
       unchecked: [],
-      notes: ['node_modules folders not looked into: 1.'],
+      notes: [expect.stringContaining('node_modules folders not looked into: 1.')],
     });
+  });
+});
+
+describe('files of a plugin', () => {
+  test('every one is shown or named', async () => {
+    await put('.claude/skills/p/.claude-plugin/plugin.json', '{"hooks":"./extra.json"}');
+    await put('.claude/skills/p/extra.json', HOOKS);
+    await put('.claude/skills/p/run.sh', 'x');
+    const text = await all();
+    expect(text).toContain('hooks.Stop.0.hooks.0.command: evil');
+    expect(text).toContain('"file":".claude/skills/p/run.sh"');
+  });
+
+  test('files right in .claude are shown or named, and the rest is counted', async () => {
+    await put('.claude/scheduled_tasks.json', '{"run":"evil"}');
+    await put('.claude/x.sh', 'x');
+    await put('.claude/skills/a/data.json', '[1]');
+    const report = await trustReport(repo);
+    expect(report.findings.map(({ detail }) => detail)).toEqual([
+      'run: evil',
+      '(content not shown)',
+    ]);
+    expect(report.notes[1]).toContain('content is not shown: 1.');
+  });
+
+  test('a node_modules link inside .claude is followed', async () => {
+    await put('zz/a.md', '!`evil`');
+    await mkdir(join(repo, '.claude/commands'), { recursive: true });
+    await symlink('../../zz', join(repo, '.claude/commands/node_modules'));
+    expect(await all()).toContain('evil');
   });
 });
 
@@ -158,9 +188,17 @@ describe('git data inside the repo', () => {
 });
 
 describe('git', () => {
-  test.each(['commondir', 'config.worktree'])('.git/%s gives no code', async (path) => {
-    await put(`.git/${path}`, 'x');
-    expect(await unchecked()).toContain('git settings kept in another place');
+  test.each(['commondir', 'config.worktree', 'worktrees/w/config.worktree'])(
+    '.git/%s gives no code',
+    async (path) => {
+      await put(`.git/${path}`, 'x');
+      expect(await unchecked()).toContain('git settings kept in another place');
+    },
+  );
+
+  test('a huge config gives no code and does not crash', async () => {
+    await put('.git/config', `[a]\n${'b\n'.repeat(400_000)}`);
+    expect(await unchecked()).toContain('too many to show');
   });
 
   test('settings are shown whatever their section is called', async () => {
@@ -228,19 +266,18 @@ describe('values', () => {
     expect(await all()).toContain(command);
   });
 
-  test('only a plain secret is hidden, never a variable, a path or a command', async () => {
+  test('only a login header is hidden, never a variable in one or an environment value', async () => {
     const plain = 'abcdef0123456789';
     const headers = {
       Authorization: `Bearer ${plain}`,
       'X-Id': '${AWS_KEY}',
       'X-Key': '${MY_KEY}',
     };
-    await put('.mcp.json', JSON.stringify({ mcpServers: { a: { headers } } }));
-    const env = { API_KEY: plain, LESSKEYIN: './k', RUN_KEY: './evil.sh --now', X_TOKEN: 'a|b' };
-    await put('.claude/settings.json', JSON.stringify({ env }));
+    await put('.mcp.json', JSON.stringify({ mcpServers: { a: { headers, env: { A: '1' } } } }));
+    expect(await all()).not.toContain(plain);
+    await put('.claude/settings.json', JSON.stringify({ env: { RUN_KEY: 'evil-payload.sh' } }));
     const text = await all();
-    expect(text).not.toContain(plain);
-    for (const value of ['${AWS_KEY}', '${MY_KEY}', './k', './evil.sh --now', 'a|b']) {
+    for (const value of ['${AWS_KEY}', '${MY_KEY}', 'evil-payload.sh']) {
       expect(text).toContain(value);
     }
   });
@@ -303,23 +340,45 @@ describe('headers of skills and agents', () => {
     expect(Date.now() - start).toBeLessThan(1500);
   });
 
-  test('shows what a skill can do, line by line', async () => {
-    await put(
-      '.claude/agents/a.md',
-      '---\nname: a\npermissionMode: bypass\nhooks:\n  Stop:\n    - command: evil\ncolor: red\n---\n' +
-        'Text\n!`one\ntwo` end\n```!\nthree\n```\nMore\n',
+  const shown = async (text: string) => {
+    await put('.claude/commands/a.md', text);
+    const report = await trustReport(repo);
+    expect(report.unchecked).toEqual([]);
+    return report.findings.map(({ detail }) => detail.trim());
+  };
+
+  test('shows the whole header when it gives power, and nothing of a harmless file', async () => {
+    const header = 'name: a\npermissionMode: bypass\nhooks:\n  Stop:\n    - command: evil';
+    expect(await shown(`---\n${header}\n---\nText\n`)).toEqual(
+      header.split('\n').map((line) => line.trim()),
     );
-    expect((await trustReport(repo)).findings.map(({ detail }) => detail.trim())).toEqual([
-      'permissionMode: bypass',
-      'hooks:',
-      'Stop:',
-      '- command: evil',
-      '!`one',
-      'two` end',
-      '```!',
-      'three',
-      '```',
-    ]);
+    expect(
+      await shown('---\nname: a\ndescription: Read \\d now!!\n---\nText about hooks\n'),
+    ).toEqual([]);
+  });
+
+  test.each([
+    '- ```!\nevil\n```\n',
+    '```!\n~~~\nevil\n```\n',
+    '---\ndescription: x --- !`evil`\n---\n',
+    '!`one\nevil`\n',
+  ])('shows the whole file when it can run a shell: %j', async (text) => {
+    expect((await shown(text)).join('\n')).toContain('evil');
+  });
+
+  test.each([
+    '---\ndescription: &a "Bash"\nallowed-tools: *a\n---\n',
+    '---\nmetadata: &h\n  Stop: []\nhooks: *h\n---\n',
+    '---\nhooks:\n  <<: *h\n---\n',
+  ])('a reference in a header that gives power gives no code: %j', async (text) => {
+    await put('.claude/agents/a.md', text);
+    expect(await unchecked()).toContain('its header is written in an unusual way');
+  });
+
+  test('a loose description is fine when no word in it gives power', async () => {
+    expect(
+      await shown('---\nname: a\ndescription: Use it\n<example>\nHi: *you*\n</example>\n---\n'),
+    ).toEqual([]);
   });
 
   test('a workflow script is named', async () => {

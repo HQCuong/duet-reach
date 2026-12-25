@@ -66,7 +66,7 @@ describe('trustReport', () => {
       '.claude/settings.json brandNew.deep: true',
     ]);
     expect(await details('env')).toEqual([
-      '.claude/settings.json env.API_TOKEN: (secret hidden)',
+      '.claude/settings.json env.API_TOKEN: SECRETSECRET1',
       '.claude/settings.json env.BASH_ENV: ./x.sh',
     ]);
   });
@@ -83,11 +83,14 @@ describe('trustReport', () => {
     expect(await details('servers')).toEqual([
       'sub/.mcp.json mcpServers.db.command: npx',
       'sub/.mcp.json mcpServers.db.args.0: db',
-      'sub/.mcp.json mcpServers.db.headers.Authorization: (secret hidden)',
+      'sub/.mcp.json mcpServers.db.headers.Authorization: (login hidden)',
     ]);
     expect(await details('extensions')).toEqual([
+      '.claude/skills/a/SKILL.md ---',
+      '.claude/skills/a/SKILL.md name: a',
       '.claude/skills/a/SKILL.md hooks:',
       '.claude/skills/a/SKILL.md   Stop: []',
+      '.claude/skills/a/SKILL.md ---',
       '.claude/skills/a/SKILL.md Now: !`date`',
       '.claude/skills/p/.claude-plugin/plugin.json (empty): {}',
     ]);
@@ -138,7 +141,7 @@ describe('trustReport', () => {
     await put('.claude/worktrees/w/readme.md', '!`x`');
     await put('.claude/worktrees/w/.mcp.json', { mcpServers: {} });
     const report = await trustReport(repo);
-    expect(report.notes).toContain('node_modules folders not looked into: 1.');
+    expect(report.notes.join()).toContain('node_modules folders not looked into: 1.');
     expect(report.findings.map(({ file }) => file)).toEqual(['.claude/worktrees/w/.mcp.json']);
   });
 

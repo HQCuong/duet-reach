@@ -62,7 +62,7 @@ async function addConfig(dir: GitDir, report: GitReport): Promise<void> {
   // Never the raw address: it can hold a token.
   if (origin) report.origin = repoKey(origin.value) ?? 'set, but not a web or SSH address';
   const unusual = entries.filter((entry) => entry !== origin && !isOrdinary(entry));
-  report.findings.push(...unusual.map((entry) => settingFinding(file, entry)));
+  report.findings = report.findings.concat(unusual.map((entry) => settingFinding(file, entry)));
   if (entries.some(({ name }) => LOADS_MORE.test(name))) {
     report.unchecked.push(`${file} (it loads another file)`);
   }
@@ -82,6 +82,17 @@ async function addHooks(dir: GitDir, report: GitReport): Promise<void> {
   }
 }
 
+// With extensions.worktreeConfig, each worktree can add settings of its own.
+async function addWorktrees(dir: GitDir, report: GitReport): Promise<void> {
+  const names = await readdir(join(dir.path, 'worktrees')).catch(() => []);
+  for (const name of names) {
+    const file = join('worktrees', name, 'config.worktree');
+    if (await lstat(join(dir.path, file)).catch(() => undefined)) {
+      report.unchecked.push(`${dir.name}/${file} (git settings kept in another place)`);
+    }
+  }
+}
+
 export async function gitReport(repoPath: string, nested: string[]): Promise<GitReport> {
   const { dirs, unchecked } = await gitDirs(repoPath, nested);
   const report: GitReport = { origin: 'none', findings: [], unchecked, content: [] };
@@ -89,6 +100,7 @@ export async function gitReport(repoPath: string, nested: string[]): Promise<Git
     const dir = { path, name: relative(repoPath, path), main: i === 0 };
     await addConfig(dir, report);
     await addHooks(dir, report);
+    await addWorktrees(dir, report);
     for (const name of ELSEWHERE) {
       const there = await lstat(join(path, name)).catch(() => undefined);
       if (there) report.unchecked.push(`${dir.name}/${name} (git settings kept in another place)`);

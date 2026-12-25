@@ -1,11 +1,10 @@
-const SECRET_NAME = /(^|[_-])(TOKEN|KEY|SECRET|PASSWORD|PASSWD|AUTHORIZATION)$/i;
-const SECRET_VALUE = /^((Bearer|Basic|token) )?[A-Za-z0-9_.+=-]{12,}$/;
+const LOGIN_HEADER = /^(authorization|(.*-)?(token|key))$/i;
+const PLAIN_VALUE = /^((Bearer|Basic|token) )?[A-Za-z0-9_.+=-]{12,}$/;
 const LOGIN = /^(https?:\/\/)[\w.~%+:-]+@([\w.-]+(?::\d+)?(?:\/[\w.~%+/-]*)?)$/;
 
-// Hidden only when both the name and the value look like a plain secret. Anything that could be a
-// command, a path or a variable is shown.
-export function secretOr(name: string, value: string): string {
-  return SECRET_NAME.test(name) && SECRET_VALUE.test(value) ? '(secret hidden)' : value;
+// A login header is only ever sent, never run. One that holds a variable is shown.
+export function headerValue(name: string, value: string): string {
+  return LOGIN_HEADER.test(name) && PLAIN_VALUE.test(value) ? '(login hidden)' : value;
 }
 
 // Only for a value that is one whole web address.

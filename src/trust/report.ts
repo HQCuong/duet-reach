@@ -1,12 +1,10 @@
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
-import { readSmallBytes, strictText } from '../small-file.js';
-import { parseExtension } from './extensions.js';
-import type { Finding, Parsed } from './findings.js';
+import { readSmallBytes } from '../small-file.js';
+import type { Finding } from './findings.js';
 import { unreadable } from './findings.js';
 import { gitReport } from './git-report.js';
-import { fold } from './names.js';
-import { parsePlugin, parseServers, parseSettings } from './settings.js';
+import { parseFile, pluginFolders } from './parse-file.js';
 import { MAX_SHOWN, visible } from './visible.js';
 import { configFiles } from './walk.js';
 
@@ -17,33 +15,12 @@ const MAX_TEXT = 15_000;
 const MAX_TOTAL_BYTES = 50 * 1024 * 1024;
 const CODE_LENGTH = 32;
 
-const PARSERS: [RegExp, (file: string, text: string) => Parsed][] = [
-  [/(^|\/)\.mcp\.json$/, parseServers],
-  [/(^|\/)\.claude\/settings[^/]*\.json$/, parseSettings],
-  [/(^|\/)(plugin|marketplace|hooks)\.json$/, parsePlugin],
-  [/\.md$/, parseExtension],
-];
-
 export interface TrustReport {
   origin: string;
   findings: Finding[];
   unchecked: string[];
   notes: string[];
   code: string;
-}
-
-const nothing: Parsed = { findings: [], unchecked: [] };
-
-function parseFile(file: string, bytes: Buffer): Parsed {
-  const name = fold(file);
-  if (/(^|\/)\.claude\/workflows\//.test(name)) {
-    const detail = 'workflow (content not shown)';
-    return { findings: [{ group: 'extensions', file, detail }], unchecked: [] };
-  }
-  const parser = PARSERS.find(([pattern]) => pattern.test(name))?.[1];
-  if (!parser) return nothing;
-  const text = strictText(bytes);
-  return text === undefined ? unreadable(file, 'not valid text') : parser(file, text);
 }
 
 // What the user cannot read in full, they cannot agree to.
@@ -71,11 +48,16 @@ export async function trustReport(repoPath: string): Promise<TrustReport> {
   hash.update(JSON.stringify([repoPath, git.content, skippedModules, files]));
   let found: Finding[] = [];
   let left = MAX_TOTAL_BYTES;
+  let others = 0;
+  const plugins = pluginFolders(files);
   for (const file of files) {
     const bytes = await readSmallBytes(join(repoPath, file), Math.min(left, MAX_FILE_BYTES));
-    const parsed = bytes ? parseFile(file, bytes) : unreadable(file, 'too large, or not a file');
-    found = found.concat(parsed.findings);
-    unchecked.push(...parsed.unchecked);
+    const parsed = bytes
+      ? parseFile(file, bytes, plugins)
+      : unreadable(file, 'too large, or not a file');
+    if (!parsed) others += 1;
+    found = found.concat(parsed?.findings ?? []);
+    unchecked.push(...(parsed?.unchecked ?? []));
     if (!bytes) break;
     left -= bytes.length;
     hash.update(createHash('sha256').update(bytes).digest());
@@ -84,7 +66,13 @@ export async function trustReport(repoPath: string): Promise<TrustReport> {
   const findings = found.map(shown);
   unchecked.push(...git.unchecked, ...tooMuch(found, findings));
   const notes = files.length > 0 ? [`Claude Code files checked: ${files.length}.`] : [];
-  if (skippedModules > 0) notes.push(`node_modules folders not looked into: ${skippedModules}.`);
+  if (others > 0)
+    notes.push(`Of these, scripts and other files whose content is not shown: ${others}.`);
+  if (skippedModules > 0) {
+    notes.push(
+      `node_modules folders not looked into: ${skippedModules}. Git and Claude can use settings in them.`,
+    );
+  }
   return {
     origin: git.origin,
     findings: findings.slice(0, MAX_FINDINGS),

@@ -2,7 +2,7 @@ import type { Group, Parsed } from './findings.js';
 import { unreadable } from './findings.js';
 import { jsonLeaves, parseObject, pathText } from './json-leaves.js';
 import type { Leaf } from './json-leaves.js';
-import { secretOr, withoutLogin } from './secrets.js';
+import { headerValue, withoutLogin } from './secrets.js';
 
 const RUNS =
   /^(hooks|statusLine|subagentStatusLine|fileSuggestion|processWrapper|sshHostCommands|\w+(Helper|Refresh|Export))$/;
@@ -14,16 +14,14 @@ function settingGroup([top = '', next = '']: string[]): Group {
   return top === 'permissions' && ALLOWS.has(next) ? 'allows' : 'other';
 }
 
-const shownSetting = ({ path, value }: Leaf) =>
-  path[0] === 'env' && path.length === 2 ? secretOr(path[1] ?? '', value) : value;
-
 function shownServer({ path, value }: Leaf): string {
   const [top, , part, name = ''] = path;
   if (top !== 'mcpServers') return value;
   if (path.length === 3 && part === 'url') return withoutLogin(value);
-  const named = path.length === 4 && (part === 'env' || part === 'headers');
-  return named ? secretOr(name, value) : value;
+  return path.length === 4 && part === 'headers' ? headerValue(name, value) : value;
 }
+
+const asIs = ({ value }: Leaf) => value;
 
 function parse(
   file: string,
@@ -44,16 +42,10 @@ function parse(
   return { findings, unchecked: [] };
 }
 
-export const parseSettings = (file: string, text: string) =>
-  parse(file, text, settingGroup, shownSetting);
+export const parseSettings = (file: string, text: string) => parse(file, text, settingGroup, asIs);
 
 export const parseServers = (file: string, text: string) =>
   parse(file, text, () => 'servers', shownServer);
 
 export const parsePlugin = (file: string, text: string) =>
-  parse(
-    file,
-    text,
-    () => 'extensions',
-    ({ value }) => value,
-  );
+  parse(file, text, () => 'extensions', asIs);
