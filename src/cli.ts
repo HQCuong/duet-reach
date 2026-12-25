@@ -22,6 +22,7 @@ import { tightenExisting } from './private-fs.js';
 import { realRunner } from './runner.js';
 import { plistDir } from './state-layout.js';
 import { closest } from './suggest.js';
+import { runTrust, runTrustConfirm } from './commands/trust.js';
 import { packageVersion } from './version.js';
 
 const USAGE = `Usage: duet-reach <command> [options]
@@ -33,6 +34,9 @@ Commands:
                     (--replace <id>: turn that idle repo off first)
   off <id|link>     Stop one server (--all: all but the entry-point session)
   status [id|link]  Show managed servers, or one repo
+  trust <id|link>   Show what trusting a repo turns on; changes nothing
+  trust-confirm <id> <code>
+                    Trust that one repo, with the code \`trust\` showed
   doctor            Check config, roots, claude and trust
   init              Create the config (--root <dir> ..., --depth <n>, --yes)
   rule              Print the rule to paste into Duet (--entry <session name>)
@@ -110,6 +114,24 @@ const COMMANDS: Record<string, CommandDef> = {
       ({ positionals: [id] }) =>
       (ctx) =>
         runStatus(ctx, { id }),
+  },
+  trust: {
+    flags: [],
+    minArgs: 1,
+    maxArgs: 1,
+    build:
+      ({ positionals: [id = ''] }) =>
+      (ctx) =>
+        runTrust(ctx, { id }),
+  },
+  'trust-confirm': {
+    flags: [],
+    minArgs: 1,
+    maxArgs: 2,
+    build:
+      ({ positionals: [id = '', code] }) =>
+      (ctx) =>
+        runTrustConfirm(ctx, { id, code }),
   },
   doctor: { flags: [], minArgs: 0, maxArgs: 0, diagnose: runDoctorFrom },
   init: {

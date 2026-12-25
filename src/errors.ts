@@ -68,6 +68,20 @@ export class StillStoppingError extends DuetReachError {
   }
 }
 
+export class UntrustableError extends DuetReachError {
+  constructor(id: string, reason: string) {
+    super(`duet-reach cannot trust ${id}: ${reason}.`);
+  }
+}
+
+export class TrustNotSavedError extends DuetReachError {
+  constructor(reason: string) {
+    super(
+      `Could not save the trust in ~/.claude.json: ${reason}. Try again, or run \`claude\` in the repo and accept its prompt.`,
+    );
+  }
+}
+
 export class UsageError extends DuetReachError {}
 
 export class NoUserIdError extends DuetReachError {

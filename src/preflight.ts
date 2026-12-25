@@ -1,6 +1,8 @@
 import { readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
+import { shellArg } from './shell-arg.js';
+import { trustRoot } from './trust/root.js';
 import { isExecutableFile } from './which.js';
 
 export interface Check {
@@ -60,23 +62,32 @@ export async function readTrust(
   }
 }
 
-export function trustCheck(result: TrustLookup, repoPath: string): Check {
-  if (result === 'trusted') return { name: 'trust', ok: true, message: 'Trust prompt accepted.' };
+export interface TrustSubject {
+  id: string;
+  path: string;
+}
+
+function untrustedMessage({ id, path }: TrustSubject, root: string): string {
+  if (root !== path.normalize('NFC')) {
+    return `${id} is a worktree and uses the trust of ${root}, which is not trusted yet. Trust that repo first.`;
+  }
+  return `${id} is not trusted yet. Run "duet-reach trust ${shellArg(id)}" to see what trusting it turns on.`;
+}
+
+export function trustCheck(result: TrustLookup, repo: TrustSubject, root: string): Check {
+  if (result === 'trusted') return { name: 'trust', ok: true, message: `${repo.id} is trusted.` };
   if (result === 'untrusted') {
-    return {
-      name: 'trust',
-      ok: false,
-      message: `Run \`claude\` once in ${repoPath} and accept the trust prompt.`,
-    };
+    return { name: 'trust', ok: false, message: untrustedMessage(repo, root) };
   }
   return { name: 'trust', ok: false, message: TRUST_UNKNOWN_MESSAGE };
 }
 
 export async function checkTrust(
-  repoPath: string,
+  repo: TrustSubject,
   claudeJsonPath: string = join(homedir(), '.claude.json'),
 ): Promise<Check> {
-  return trustCheck((await readTrust(claudeJsonPath))(repoPath), repoPath);
+  const root = await trustRoot(repo.path);
+  return trustCheck((await readTrust(claudeJsonPath))(root), repo, root);
 }
 
 export function checkPlatform(platform: string = process.platform): Check {

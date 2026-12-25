@@ -137,7 +137,7 @@ export async function runOn(ctx: Ctx, args: OnArgs): Promise<Result> {
   const old = args.replace === undefined ? undefined : await loadedTarget(ctx, args.replace);
   const checks = await Promise.all([
     checkClaude(ctx.cfg.claudePath, ctx.cfg.env?.PATH),
-    checkTrust(repo.path, ctx.claudeJsonPath),
+    checkTrust(repo, ctx.claudeJsonPath),
     checkCap(ctx, repo.id, old?.label),
     ...(old ? [checkReplace(ctx, old)] : []),
   ]);

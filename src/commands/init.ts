@@ -33,7 +33,7 @@ const SYSTEM_DIRS = [
 
 const NEXT_STEPS = [
   'Run "claude remote-control" once by hand to accept its consent prompt.',
-  'Run "claude" once in each repo you want to use, so its trust prompt is accepted.',
+  'Run "duet-reach trust <id>" for each repo you want to use, and confirm the ones you trust.',
 ];
 
 async function exists(path: string): Promise<boolean> {

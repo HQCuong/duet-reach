@@ -51,6 +51,7 @@ describe('checkClaude', () => {
 
 describe('checkTrust', () => {
   const repo = '/work/repo';
+  const subject = { id: 'work/repo', path: repo };
 
   async function claudeJson(content: string): Promise<string> {
     const path = join(tmp, 'claude.json');
@@ -62,37 +63,37 @@ describe('checkTrust', () => {
     const path = await claudeJson(
       JSON.stringify({ projects: { [repo]: { hasTrustDialogAccepted: true } } }),
     );
-    expect(await checkTrust(repo, path)).toMatchObject({ name: 'trust', ok: true });
+    expect(await checkTrust(subject, path)).toMatchObject({ name: 'trust', ok: true });
   });
 
   test('fails when the trust dialog was not accepted', async () => {
     const path = await claudeJson(
       JSON.stringify({ projects: { [repo]: { hasTrustDialogAccepted: false } } }),
     );
-    const check = await checkTrust(repo, path);
+    const check = await checkTrust(subject, path);
     expect(check.ok).toBe(false);
-    expect(check.message).toBe(`Run \`claude\` once in ${repo} and accept the trust prompt.`);
+    expect(check.message).toContain('Run "duet-reach trust work/repo"');
   });
 
   test('fails when the repo has no entry', async () => {
     const path = await claudeJson(JSON.stringify({ projects: { '/other': {} } }));
-    expect((await checkTrust(repo, path)).ok).toBe(false);
+    expect((await checkTrust(subject, path)).ok).toBe(false);
   });
 
   test('fails on malformed JSON without leaking content', async () => {
     const path = await claudeJson('{ secret-token');
-    const check = await checkTrust(repo, path);
+    const check = await checkTrust(subject, path);
     expect(check).toMatchObject({ ok: false });
     expect(check.message).not.toContain('secret-token');
   });
 
   test('fails when the file is unreadable', async () => {
-    expect(await checkTrust(repo, join(tmp, 'missing.json'))).toMatchObject({ ok: false });
+    expect(await checkTrust(subject, join(tmp, 'missing.json'))).toMatchObject({ ok: false });
   });
 
   test('fails when projects is not an object', async () => {
     const path = await claudeJson(JSON.stringify({ projects: 'x' }));
-    expect(await checkTrust(repo, path)).toMatchObject({ ok: false });
+    expect(await checkTrust(subject, path)).toMatchObject({ ok: false });
   });
 });
 

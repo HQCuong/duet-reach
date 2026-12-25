@@ -1,11 +1,10 @@
-import { constants } from 'node:fs';
-import { open } from 'node:fs/promises';
 import { join } from 'node:path';
+import { readSmallFile } from './small-file.js';
 
 const SECTION = /^\s*\[([^\]]+)\]/;
 // A quoted value, or an unquoted one that ends at whitespace or an inline comment.
 const URL_LINE = /^\s*url\s*=\s*(?:"([^"]+)"|([^\s#;]+))/i;
-const MAX_CONFIG_BYTES = 1024 * 1024;
+export const MAX_CONFIG_BYTES = 1024 * 1024;
 
 export function remoteUrls(config: string): string[] {
   const urls: string[] = [];
@@ -23,21 +22,7 @@ export function remoteUrls(config: string): string[] {
   return urls;
 }
 
-// Only a regular, small file is read, so a FIFO or device in place of the config cannot hang the
-// lookup. Opened non-blocking and checked through the same handle, so it cannot be swapped between
-// the check and the read.
 export async function readRemotes(repoPath: string): Promise<string[]> {
-  const file = join(repoPath, '.git', 'config');
-  try {
-    const handle = await open(file, constants.O_RDONLY | constants.O_NONBLOCK);
-    try {
-      const info = await handle.stat();
-      if (!info.isFile() || info.size > MAX_CONFIG_BYTES) return [];
-      return remoteUrls(await handle.readFile('utf8'));
-    } finally {
-      await handle.close();
-    }
-  } catch {
-    return [];
-  }
+  const config = await readSmallFile(join(repoPath, '.git', 'config'), MAX_CONFIG_BYTES);
+  return config === undefined ? [] : remoteUrls(config);
 }

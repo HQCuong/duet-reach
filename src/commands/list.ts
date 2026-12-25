@@ -1,9 +1,9 @@
 import { labelFor } from '../backend/label.js';
-import { readTrust } from '../preflight.js';
-import type { TrustLookup } from '../preflight.js';
 import { scanRoots } from '../discover.js';
 import type { Repo } from '../discover.js';
 import type { ServerState } from '../logparse.js';
+import { repoTrust } from '../trust/repo-trust.js';
+import type { RepoTrust } from '../trust/repo-trust.js';
 import type { Ctx, Result } from './context.js';
 import { statusRow } from './status-row.js';
 import { removeStale } from './stop-service.js';
@@ -26,12 +26,12 @@ async function rowFor(
   ctx: Ctx,
   repo: Repo,
   managed: Set<string>,
-  trust: (repoPath: string) => TrustLookup,
+  trust: (repoPath: string) => Promise<RepoTrust>,
 ): Promise<ListRow> {
   const label = labelFor(repo.id, repo.path);
   // Only managed labels can be loaded; skipping the rest avoids one launchctl call per repo.
   const state = managed.has(label) ? (await statusRow(ctx, label, repo.id)).state : 'off';
-  const verdict = trust(repo.path);
+  const { verdict } = await trust(repo.path);
   const trusted = verdict === 'unknown' ? null : verdict === 'trusted';
   return { id: repo.id, path: repo.path, worktree: repo.worktree, state, trusted };
 }
@@ -78,7 +78,7 @@ export async function runList(ctx: Ctx, args: ListArgs): Promise<Result> {
   const warnings = stale.failed.map(({ id, error }) => `Could not clean up ${id}: ${error}`);
   const { repos, missingRoots } = await scanRoots(ctx.cfg.roots, ctx.cfg.depth);
   const managed = new Set(await ctx.backend.listManaged());
-  const trust = await readTrust(ctx.claudeJsonPath);
+  const trust = await repoTrust(ctx.claudeJsonPath);
   const rows: ListRow[] = [];
   for (const repo of repos) {
     const row = await rowFor(ctx, repo, managed, trust);

@@ -1,14 +1,10 @@
 import { scanRoots } from '../discover.js';
 import { ConfigInvalidError, ConfigMissingError } from '../errors.js';
-import {
-  TRUST_UNKNOWN_MESSAGE,
-  checkClaude,
-  checkPlatform,
-  trustCheck,
-  readTrust,
-} from '../preflight.js';
-import type { Check, TrustLookup } from '../preflight.js';
+import { TRUST_UNKNOWN_MESSAGE, checkClaude, checkPlatform, trustCheck } from '../preflight.js';
+import type { Check } from '../preflight.js';
 import { managedServices } from '../managed-services.js';
+import { repoTrust } from '../trust/repo-trust.js';
+import type { RepoTrust } from '../trust/repo-trust.js';
 import { formatCheck } from './checks.js';
 import { failed } from './context.js';
 import type { Ctx, Result } from './context.js';
@@ -24,14 +20,14 @@ async function rootsCheck(ctx: Ctx): Promise<Check> {
   return { name: 'roots', ok: false, message: `Missing roots: ${missingRoots.join(', ')}.` };
 }
 
-type Trust = (repoPath: string) => TrustLookup;
+type Trust = (repoPath: string) => Promise<RepoTrust>;
 
 async function loadedTrustChecks(ctx: Ctx, trust: Trust): Promise<Check[]> {
   const checks: Check[] = [];
   for (const { label, sidecar } of await managedServices(ctx)) {
     if (!sidecar || !(await ctx.backend.status(label)).loaded) continue;
-    const check = trustCheck(trust(sidecar.path), sidecar.path);
-    checks.push({ ...check, message: `${sidecar.id}: ${check.message}` });
+    const { verdict, root } = await trust(sidecar.path);
+    checks.push(trustCheck(verdict, sidecar, root));
   }
   return checks;
 }
@@ -40,13 +36,14 @@ const LISTED_IDS = 3;
 
 async function allReposTrustCheck(ctx: Ctx, trust: Trust): Promise<Check> {
   const { repos } = await scanRoots(ctx.cfg.roots, ctx.cfg.depth);
-  if (trust(repos[0]?.path ?? '') === 'unknown') {
+  if ((await trust(repos[0]?.path ?? '')).verdict === 'unknown') {
     return { name: 'trust-all', ok: false, message: TRUST_UNKNOWN_MESSAGE };
   }
   if (repos.length === 0) {
     return { name: 'trust-all', ok: true, message: 'No repos found to check.' };
   }
-  const missing = repos.filter((repo) => trust(repo.path) === 'untrusted').map((repo) => repo.id);
+  const verdicts = await Promise.all(repos.map(async ({ path }) => (await trust(path)).verdict));
+  const missing = repos.filter((_, i) => verdicts[i] === 'untrusted').map((repo) => repo.id);
   if (missing.length === 0) {
     return { name: 'trust-all', ok: true, message: `All ${repos.length} repos are trusted.` };
   }
@@ -56,7 +53,7 @@ async function allReposTrustCheck(ctx: Ctx, trust: Trust): Promise<Check> {
     name: 'trust-all',
     ok: true,
     warn: true,
-    message: `${missing.length} of ${repos.length} repos still need the trust prompt: ${shown}${more}. Run \`claude\` once in each; \`duet-reach list --untrusted\` shows them all.`,
+    message: `${missing.length} of ${repos.length} repos still need the trust prompt: ${shown}${more}. Run \`duet-reach trust <id>\` for the ones you use; \`duet-reach list --untrusted\` shows them all.`,
   };
 }
 
@@ -68,7 +65,7 @@ function report(checks: Check[]): Result {
 }
 
 export async function runDoctor(ctx: Ctx, _args: DoctorArgs): Promise<Result> {
-  const trust = await readTrust(ctx.claudeJsonPath);
+  const trust = await repoTrust(ctx.claudeJsonPath);
   return report([
     { name: 'config', ok: true, message: 'Config loaded.' },
     await rootsCheck(ctx),

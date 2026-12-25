@@ -37,7 +37,7 @@ describe('cli', () => {
     await writeFile(f.claudeJsonPath, JSON.stringify({ projects: {} }));
     expect(await run('on', 'app', '--json')).toBe(1);
     expect(json()).toMatchObject({
-      error: expect.stringContaining('trust prompt'),
+      error: expect.stringContaining('not trusted yet'),
       checks: expect.any(Array),
     });
   });

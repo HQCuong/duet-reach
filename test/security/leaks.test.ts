@@ -104,6 +104,8 @@ const TRUSTED_ARGUMENT = new Set([
   'OutsideRootsError',
   'LaunchctlError',
   'StillStoppingError',
+  'UntrustableError',
+  'TrustNotSavedError',
 ]);
 
 describe('every error that takes user input redacts it', () => {

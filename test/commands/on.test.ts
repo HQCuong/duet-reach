@@ -177,9 +177,9 @@ describe('on', () => {
     );
     const r = await runOn(f.ctx(), { id: 'app' });
     expect(r.ok).toBe(false);
-    expect(r.text).toContain(`Run \`claude\` once in ${f.appPath}`);
+    expect(r.text).toContain('Run "duet-reach trust root/team/app"');
     expect(r.data).toMatchObject({
-      error: expect.stringContaining('trust prompt'),
+      error: expect.stringContaining('not trusted yet'),
       checks: [expect.objectContaining({ name: 'trust', ok: false })],
     });
     expect(starts()).toHaveLength(0);
@@ -190,7 +190,7 @@ describe('on', () => {
     const r = await runOn(f.ctx({ claudePath: join(f.tmp, 'missing') }), { id: 'app' });
     expect(r.ok).toBe(false);
     expect(r.text).toContain('claude is not executable');
-    expect(r.text).toContain('trust prompt');
+    expect(r.text).toContain('not trusted yet');
   });
 
   test('refused on a non-macOS platform', async () => {
