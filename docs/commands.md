@@ -88,6 +88,9 @@ server may be crash-looping.
   after starting.
 - **Session ends:** the server stays up and shows `on (idle)`; Duet can open a new session in the
   repo without turning it on again.
+- **Session drops:** a session can also stop by itself, for example after the Mac slept. The repo
+  shows `on (idle)` too, and `on` doesn't restart it. A message to that same session starts it again;
+  if it doesn't, run `off`, then `on`.
 - **Start timeout:** if the server does not connect within 45 s, `on` stops it, removes it and
   prints the last log lines.
 - **Off:** waits until the server is gone (up to 10 s), so `off` followed by `on` starts a fresh

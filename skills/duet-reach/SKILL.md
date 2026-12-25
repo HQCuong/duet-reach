@@ -19,15 +19,29 @@ Never answer about the user's code from memory, and never start with a cloud ses
 
 **No `sessionUrl` in the result:**
 
-- `idleSince` is there: the repo is on, but no session is open. Ask `duet-entry` to run
-  `duet-reach off <id>`, then `duet-reach on <id> --json`, and use the new `sessionUrl`.
+- `idleSince` is there: the repo is on, but its session has stopped. Wake it first, as in
+  [A session that dropped](#a-session-that-dropped). Only if that fails, or no old session is found,
+  ask `duet-entry` to run `duet-reach off <id>`, then `duet-reach on <id> --json`, and use the new
+  `sessionUrl`.
 - `idleSince` is missing: change nothing. Tell the user the `state` it returned.
 
 **Cap reached:** tell the user which idle repo the error suggests turning off, or that none is idle.
 Run the suggested command only after they agree.
 
-**`duet-entry` is not connected, or the command fails another way:** tell the user why in one line,
-then use a cloud session.
+**`duet-entry` is not connected:** wake it first, the same way. If it does not wake, or the command
+fails another way, tell the user why in one line, then use a cloud session.
+
+## A session that dropped
+
+A session can stop after the Mac sleeps, while its repo still shows as on. A message to that same
+session starts it again and keeps its conversation.
+
+1. List the user's sessions and take the newest one that is not archived and whose title is the repo's
+   id, such as `projects/my-repo`. For the entry-point session, the title is `duet-entry`.
+2. Send the task to that session, even if it shows as not connected.
+3. Check for about a minute whether it answers. If it does, carry on there.
+4. If it does not, say so before sending the task anywhere else, and first send that session a message
+   to ignore the task, so the work is not done twice.
 
 ## Tools installed on the Mac
 
@@ -38,5 +52,5 @@ then use a cloud session.
 4. For a Claude Code plugin, describe the job and name the plugin's skill or command in words, for
    example "use the my-plugin status command". A message that is only `/command` arrives as plain text
    and does not run.
-5. Report the result. A cloud session cannot replace this: if `duet-entry` is not connected, say so
-   and stop.
+5. Report the result. A cloud session cannot replace this: if `duet-entry` is not connected and does
+   not wake (see [A session that dropped](#a-session-that-dropped)), say so and stop.

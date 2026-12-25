@@ -17,12 +17,12 @@ Do the [setup](./setup.md) first. Then start the entry-point session and teach D
 
 ## What has to keep running
 
-| Part                    | Keep it running?                                                                                           | Notes                                                                                                                                                                                    |
-| ----------------------- | ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `duet-reach` itself     | No                                                                                                         | Each command runs for a few seconds and exits. Nothing of its own runs in the background.                                                                                                |
-| Repo servers            | No terminal needed                                                                                         | launchd runs them, independent of any window, and restarts them after a crash. After a reboot they are all off.                                                                          |
-| The entry-point session | **Yes**, in one terminal window or [in the background](#running-the-entry-point-session-in-the-background) | Without it Duet has nobody to ask to turn a repo on. Logging out or rebooting stops it, as does closing its terminal window; start it again afterwards.                                  |
-| The Mac                 | Awake and logged in                                                                                        | Claude Code's own help: "Keep this computer awake and this command running, or the session stops." Remote Control reconnects after sleep, but nothing is reachable while the Mac sleeps. |
+| Part                    | Keep it running?                                                                                           | Notes                                                                                                                                                                                                                                              |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `duet-reach` itself     | No                                                                                                         | Each command runs for a few seconds and exits. Nothing of its own runs in the background.                                                                                                                                                          |
+| Repo servers            | No terminal needed                                                                                         | launchd runs them, independent of any window, and restarts them after a crash. After a reboot they are all off.                                                                                                                                    |
+| The entry-point session | **Yes**, in one terminal window or [in the background](#running-the-entry-point-session-in-the-background) | Without it Duet has nobody to ask to turn a repo on. Logging out or rebooting stops it, as does closing its terminal window; start it again afterwards.                                                                                            |
+| The Mac                 | Awake and logged in                                                                                        | Claude Code's own help: "Keep this computer awake and this command running, or the session stops." Nothing is reachable while the Mac sleeps. Remote Control usually reconnects afterwards; if a session dropped, a message to it starts it again. |
 
 Set up its folder once:
 
@@ -45,7 +45,7 @@ Without this, Duet may open a session in a repo with its own "create session" to
 session stayed pending, waiting for a server that wasn't running. A skill and three Rules make Duet go
 through duet-reach instead, so you can just say "update this PR", "fix this issue" or "explain how
 this works". Your Mac comes first; Duet falls back to a cloud session when the entry-point session
-can't be reached, and says why.
+can't be reached, even after a message to wake it, and says why.
 
 The skill tells Duet _how_ to use duet-reach. The Rules tell it _when_ to, and what to ask you first.
 This setup is new: we haven't confirmed yet how reliably Duet opens the skill by itself, so do the
@@ -119,8 +119,9 @@ Worth knowing:
 - `duet-reach off projects/duet-entry` still stops it. Don't do that from Duet: nothing would be left
   to turn it on again.
 - After a reboot it is off like every other repo. Run `duet-reach on projects/duet-entry` once.
-- We are trying this as a way around Duet losing the entry-point session after the Mac slept. It is
-  not confirmed yet.
+- It can still drop after the Mac slept: launchd restarts the server, not a session that stopped
+  inside it. The skill has Duet message the same session to wake it. That worked in our one test, on a
+  session we crashed on purpose; we haven't confirmed it after a real sleep yet.
 
 ## Locking down the entry-point session
 

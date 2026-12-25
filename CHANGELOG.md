@@ -11,6 +11,8 @@ releases may include breaking changes, which are always called out below.
 
 - A ready-made [skill](./skills/duet-reach/SKILL.md) for Claude Duet, and a guide to set it up
   with Duet's Rules and adapt it. It also covers Claude Code plugins on your Mac.
+- The skill and troubleshooting guide wake a session that dropped, for example after the Mac slept, by
+  messaging it before restarting anything or using a cloud session.
 
 ### Changed
 
