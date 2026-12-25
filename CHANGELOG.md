@@ -20,7 +20,8 @@ releases may include breaking changes, which are always called out below.
 - The README no longer has the rule to paste into Duet; the skill and Rules replace it. The
   `duet-reach rule` command still prints it.
 - `duet-reach rule`: when the entry-point session is not connected, Duet messages it to wake it before
-  using a cloud session.
+  using a cloud session, and if it does not wake, tells it to ignore the task. The rule now also covers
+  files and tools on your Mac.
 
 ## [0.5.0] - 2026-12-22
 

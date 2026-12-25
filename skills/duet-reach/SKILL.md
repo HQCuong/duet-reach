@@ -32,11 +32,15 @@ the task or run the command yourself.**
 
 **No `sessionUrl` in the result:**
 
+- `error` is there: the command failed, and there is no `state`. If the cap is reached, see below.
+  Otherwise tell the user the `error` in one line, then follow rule 3.
 - `idleSince` is there: the repo is on, but its session has stopped. Wake it first, as in
   [A session that dropped](#a-session-that-dropped). Only if that fails, or no old session is found,
   ask `duet-entry` to run `duet-reach off <id>`, then `duet-reach on <id> --json`, and use the new
   `sessionUrl`.
-- `idleSince` is missing: change nothing. Tell the user the `state` it returned.
+- Neither is there: the session may still be starting. Wait about 10 seconds, then ask `duet-entry` to
+  run `duet-reach status <id> --json`. If it shows a `sessionUrl`, use it. If not, change nothing and
+  tell the user the `state`.
 
 **Cap reached:** tell the user which idle repo the error suggests turning off, or that none is idle.
 Run the suggested command only after they agree.
