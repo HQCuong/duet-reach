@@ -32,6 +32,15 @@ export function readSettings(text: string): Settings | undefined {
   return Array.isArray(ask) ? { data, permissions, ask: ask as unknown[] } : undefined;
 }
 
+// What has to be created around the rule, and so may be removed with it.
+export type Created = 'nothing' | 'ask' | 'permissions';
+
+export function createdWith(text: string): Created {
+  const { permissions, ask } = readSettings(text) ?? {};
+  if (!permissions) return 'permissions';
+  return ask ? 'nothing' : 'ask';
+}
+
 const member = (node: Node, key: string) => node.items.filter((item) => item.key === key).at(-1);
 
 function indentOf(text: string): string {
@@ -49,7 +58,8 @@ function append(text: string, node: Node, entry: string): string {
 function entryAt(text: string, node: Node, key: string, value: unknown): string {
   const first = node.items[0];
   const own = first ? (/\n([ \t]*)$/.exec(text.slice(0, first.start))?.[1] ?? '') : '';
-  const lines = JSON.stringify(value, null, indentOf(text)).replaceAll('\n', `\n${own}`);
+  const eol = text.includes('\r\n') ? '\r\n' : '\n';
+  const lines = JSON.stringify(value, null, indentOf(text)).replaceAll('\n', `${eol}${own}`);
   return `${JSON.stringify(key)}: ${lines}`;
 }
 
@@ -81,29 +91,31 @@ export function withRule(text: string): string | undefined {
   return isDeepStrictEqual(readSettings(after)?.data, wanted) ? after : undefined;
 }
 
-export function withoutRule(text: string): string | undefined {
+export function withoutRule(text: string, created: Created): string | undefined {
   const settings = readSettings(text);
   if (!settings) return undefined;
   const { data, permissions, ask } = settings;
   if (!ask?.includes(ASK_RULE)) return text;
+  const index = ask.indexOf(ASK_RULE);
   const root = jsonSpans(text);
   const rightsItem = member(root, 'permissions');
   const askItem = rightsItem && member(rightsItem.value, 'ask');
-  const rule = askItem?.value.items[ask.indexOf(ASK_RULE)];
+  const rule = askItem?.value.items[index];
   if (!rightsItem || !askItem || !rule) return undefined;
-  const left = ask.filter((_, i) => i !== ask.indexOf(ASK_RULE));
+  const left = ask.filter((_, i) => i !== index);
   let after: string;
   let wanted: Json;
-  if (left.length > 0) {
+  if (left.length > 0 || created === 'nothing') {
     after = cut(text, askItem.value, rule);
     wanted = { ...data, permissions: { ...permissions, ask: left } };
+  } else if (created === 'permissions' && rightsItem.value.items.length === 1) {
+    after = cut(text, root, rightsItem);
+    const { permissions: _, ...rest } = data;
+    wanted = rest;
   } else {
-    // An empty list, and an empty group around it, would only be left-overs.
+    after = cut(text, rightsItem.value, askItem);
     const { ask: _, ...others } = permissions ?? {};
-    const { permissions: __, ...rest } = data;
-    const only = rightsItem.value.items.length === 1;
-    after = only ? cut(text, root, rightsItem) : cut(text, rightsItem.value, askItem);
-    wanted = only ? rest : { ...data, permissions: others };
+    wanted = { ...data, permissions: others };
   }
   return isDeepStrictEqual(readSettings(after)?.data, wanted) ? after : undefined;
 }

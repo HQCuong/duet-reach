@@ -168,7 +168,7 @@ describe('init', () => {
     await writeFile(settings, 'broken');
     const r = await init();
     expect(r.ok).toBe(true);
-    expect(r.text).toContain('Nothing was changed');
+    expect(r.text).toContain('Could not change');
     expect(await readFile(settings, 'utf8')).toBe('broken');
   });
 

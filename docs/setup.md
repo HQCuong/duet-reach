@@ -74,7 +74,8 @@ Other settings, all optional, go in the same file:
 | `entry`       | none    | The repo that runs your entry-point session, if you [run it in the background](./duet.md#running-the-entry-point-session-in-the-background) |
 
 `init` also adds one `ask` rule, `Bash(*trust-confirm*)`, to `~/.claude/settings.json`, so Claude Code always
-asks you before a repo is trusted. It changes nothing else there and says what it did. Set up before this
+asks you before a repo is trusted. It changes nothing else there and says what it did. Don't edit that file at the same moment. If you moved
+Claude Code's settings with `CLAUDE_CONFIG_DIR`, add the rule there by hand as well. Set up before this
 version? Run `duet-reach protect` once to get it.
 
 `init` also saves `claudePath` and `env` (the `PATH` and `HOME` the servers get).
@@ -98,8 +99,8 @@ npm rm -g duet-reach
 rm -r ~/.config/duet-reach ~/.local/state/duet-reach
 ```
 
-`protect --remove` takes out the `ask` rule duet-reach added to `~/.claude/settings.json`. It leaves a rule
-you wrote yourself. If duet-reach is already gone, delete `Bash(*trust-confirm*)` from `permissions.ask` in
+`protect --remove` takes out the `ask` rule duet-reach added to `~/.claude/settings.json`. It leaves the
+rule in place if duet-reach didn't add it. If duet-reach is already gone, delete `Bash(*trust-confirm*)` from `permissions.ask` in
 that file by hand; left there, it does no harm.
 
 Then close the entry-point session's terminal, if it has one, and remove the skill and its

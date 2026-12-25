@@ -13,7 +13,6 @@ releases may include breaking changes, which are always called out below.
   with Duet's Rules and adapt it. It also covers Claude Code plugins on your Mac.
 - The skill and troubleshooting guide wake a session that dropped, for example after the Mac slept, by
   messaging it before restarting anything or using a cloud session.
-
 - `duet-reach trust <id>` shows a repo's git origin and what trusting it turns on, and changes nothing.
   `duet-reach trust-confirm <id> <code>` then trusts that one repo, so a new repo no longer needs a
   terminal.

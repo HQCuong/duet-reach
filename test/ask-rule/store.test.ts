@@ -10,6 +10,7 @@ import {
   symlink,
   writeFile,
 } from 'node:fs/promises';
+import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -78,8 +79,8 @@ describe('adding and removing the ask rule', () => {
   test.each(['broken', '[]'])('refuses %j and leaves it alone', async (text) => {
     await given(text);
     expect(await ruleState(places)).toBe('unreadable');
-    await expect(addRule(places)).rejects.toThrow('Nothing was changed');
-    await expect(removeRule(places)).rejects.toThrow('Nothing was changed');
+    await expect(addRule(places)).rejects.toThrow('Could not change');
+    await expect(removeRule(places)).rejects.toThrow('Could not change');
     expect(await read()).toBe(text);
   });
 
@@ -87,13 +88,50 @@ describe('adding and removing the ask rule', () => {
     await given(TEXT);
     await addRule(places);
     await writeFile(places.settings, 'broken');
-    await expect(removeRule(places)).rejects.toThrow('Nothing was changed');
+    await expect(removeRule(places)).rejects.toThrow('Could not change');
     expect(await read()).toBe('broken');
+  });
+
+  test('gives back an empty list or group the person already had', async () => {
+    for (const text of ['{"permissions":{}}', '{"permissions":{"ask":[]}}']) {
+      await given(text);
+      await addRule(places);
+      await removeRule(places);
+      expect(await read()).toBe(text);
+    }
+  });
+
+  test('a second copy of the rule stays, and is reported', async () => {
+    await given('{}');
+    await addRule(places);
+    await given(JSON.stringify({ permissions: { ask: [ASK_RULE, ASK_RULE] } }));
+    expect(await removeRule(places)).toBe('kept');
+    expect(await removeRule(places)).toBe('kept');
+  });
+
+  test('adds nothing when it could not remember that it did', async () => {
+    await given(TEXT);
+    await writeFile(join(home, 'state'), '');
+    await expect(addRule(places)).rejects.toThrow();
+    expect(await read()).toBe(TEXT);
+  });
+
+  test('a read-only file, a pipe or very deep nesting is refused, with no marker left', async () => {
+    await given(TEXT);
+    await chmod(places.settings, 0o444);
+    await expect(addRule(places)).rejects.toThrow('cannot be written');
+    await rm(places.settings);
+    execFileSync('mkfifo', [places.settings]);
+    await expect(addRule(places)).rejects.toThrow('cannot be read as text');
+    await rm(places.settings);
+    await given(`{"a":${'['.repeat(20_000)}${']'.repeat(20_000)}}`);
+    await expect(addRule(places)).rejects.toThrow('Could not change');
+    await expect(stat(places.marker)).rejects.toThrow();
   });
 
   test('a folder in place of the file, or a broken link, is refused', async () => {
     await mkdir(places.settings, { recursive: true });
-    await expect(addRule(places)).rejects.toThrow('cannot be read');
+    await expect(addRule(places)).rejects.toThrow('cannot be read as text');
     await rm(places.settings, { recursive: true });
     await symlink(join(home, 'gone.json'), places.settings);
     await expect(addRule(places)).rejects.toThrow('cannot be created');

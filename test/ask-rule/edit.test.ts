@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { ASK_RULE, withRule, withoutRule } from '../../src/ask-rule/edit.js';
+import { ASK_RULE, createdWith, withRule, withoutRule } from '../../src/ask-rule/edit.js';
 
 const RULE = JSON.stringify(ASK_RULE);
 
@@ -15,6 +15,7 @@ const LAYOUTS: Record<string, string> = {
   minified: '{"a":{"permissions":{"ask":[]}},"permissions":{"allow":["x"]}}',
   'Windows line ends':
     '{\r\n  "permissions": {\r\n    "ask": [\r\n      "a"\r\n    ]\r\n  }\r\n}\r\n',
+  'Windows line ends, no ask list': '{\r\n  "permissions": {\r\n    "allow": []\r\n  }\r\n}\r\n',
   'odd strings and numbers':
     '{\n  "a]},:\\"": "{[\\\\",\n  "n": 12345678901234567890,\n  "e": 1.0,\n  "permissions": {"allow": ["[,]"]}\n}',
 };
@@ -25,7 +26,8 @@ describe('the ask rule', () => {
     expect(added.split(RULE)).toHaveLength(2);
     expect(added.replace(/\s/g, '').length).toBeGreaterThan(text.replace(/\s/g, '').length);
     expect(withRule(added)).toBe(added);
-    expect(withoutRule(added)).toBe(text);
+    if (text.includes('\r\n')) expect(added).not.toMatch(/[^\r]\n/);
+    expect(withoutRule(added, createdWith(text))).toBe(text);
   });
 
   test('is laid out like the rest', () => {
@@ -39,7 +41,7 @@ describe('the ask rule', () => {
 
   test('is removed from any place in the list, and only it', () => {
     for (const list of [`${RULE}, "a", "b"`, `"a", ${RULE}, "b"`, `"a", "b", ${RULE}`]) {
-      const after = withoutRule(`{"permissions": {"ask": [${list}]}}`) ?? '';
+      const after = withoutRule(`{"permissions": {"ask": [${list}]}}`, 'nothing') ?? '';
       expect(after).toBe('{"permissions": {"ask": ["a", "b"]}}');
     }
   });
@@ -65,6 +67,6 @@ describe('the ask rule', () => {
     '{"permissions":{"ask":null}}',
   ])('refuses %j', (text) => {
     expect(withRule(text)).toBeUndefined();
-    expect(withoutRule(text)).toBeUndefined();
+    expect(withoutRule(text, 'nothing')).toBeUndefined();
   });
 });
