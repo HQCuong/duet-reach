@@ -1,4 +1,4 @@
-import { chmod, mkdir, readFile, symlink, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
@@ -7,7 +7,7 @@ import { runInit } from '../../src/commands/init.js';
 import type { InitOptions } from '../../src/commands/init.js';
 import type { Config } from '../../src/config.js';
 import { ClaudeNotFoundError, ConfigInvalidError, NoRootsError } from '../../src/errors.js';
-import { createFixture } from './fixture.js';
+import { ASK_SETTINGS, createFixture } from './fixture.js';
 import type { Fixture } from './fixture.js';
 
 let f: Fixture;
@@ -152,6 +152,24 @@ describe('init', () => {
     expect(steps).toHaveLength(2);
     expect(result.text).toContain('claude remote-control');
     expect(result.text).toContain('each repo');
+  });
+
+  test('adds the rule that makes Claude Code ask before trust, and says so', async () => {
+    const settings = join(f.tmp, '.claude/settings.json');
+    await rm(settings);
+    const r = await init();
+    expect(r.text).toContain(`Added one "ask" rule to ${settings}`);
+    expect(r.data).toMatchObject({ askRule: { askRule: 'added' } });
+    expect(await readFile(settings, 'utf8')).toBe(ASK_SETTINGS);
+  });
+
+  test('still writes the config when the settings file cannot be changed', async () => {
+    const settings = join(f.tmp, '.claude/settings.json');
+    await writeFile(settings, 'broken');
+    const r = await init();
+    expect(r.ok).toBe(true);
+    expect(r.text).toContain('Nothing was changed');
+    expect(await readFile(settings, 'utf8')).toBe('broken');
   });
 
   test('HOME unset fails with a clear error', async () => {

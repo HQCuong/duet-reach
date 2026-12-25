@@ -85,6 +85,20 @@ describe('trust', () => {
     expect(await saved()).toBe(before);
   });
 
+  test('refuses to confirm while Claude Code is not set to ask first', async () => {
+    const code = await shownCode();
+    const before = await saved();
+    const settings = join(f.tmp, '.claude/settings.json');
+    for (const text of [undefined, '{}', '{"permissions":{"ask":["Bash(rm *)"]}}', 'broken']) {
+      await rm(settings, { force: true });
+      if (text !== undefined) await writeFile(settings, text);
+      const r = await runTrustConfirm(f.ctx(), { id, code });
+      expect(r.ok).toBe(false);
+      expect(r.text).toContain('duet-reach protect');
+    }
+    expect(await saved()).toBe(before);
+  });
+
   test('gives no code when something could not be checked', async () => {
     await writeFile(join(webPath, '.mcp.json'), 'not json');
     const r = await runTrust(f.ctx(), { id });

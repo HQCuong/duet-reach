@@ -15,6 +15,8 @@ duet-reach status [id]     # managed servers, or one repo
 duet-reach trust <id>      # show what trusting a repo turns on; changes nothing
 duet-reach trust-confirm <id> <code>  # trust that one repo, with the code `trust` showed
 duet-reach doctor          # check config, roots, claude and trust
+duet-reach protect         # make Claude Code always ask you before a repo is trusted
+duet-reach protect --remove  # undo it, before uninstalling
 duet-reach rule            # print the older one-text rule for Duet (the skill replaces it)
 ```
 
@@ -50,7 +52,9 @@ Add `--json` to any command for machine-readable output. The JSON is the command
 - `off <id>` returns `{ id, wasRunning }`. `off --all` returns `{ stopped, failed }`, plus `kept` when
   it left the entry-point session on.
 - `doctor` returns `{ checks }`, each with `name`, `ok`, `message` and sometimes `warn`. `init`
-  returns `{ configPath, config, nextSteps }`.
+  returns `{ configPath, config, nextSteps, askRule }`.
+- `protect` returns `{ askRule, rule, settings }`. `askRule` is `added` or `present`; with `--remove` it is
+  `removed`, `absent`, or `kept` when duet-reach didn't add the rule.
 - `trust` returns `id`, `path`, `trusted: false`, `origin`, `findings` (rows of `group`, `file` and
   `detail`), `unchecked`, `notes` and `confirm`, the command that trusts the repo. `confirm` is absent when
   something is in `unchecked`. `trust-confirm` returns `{ id, path, trusted: true, changed }`. If the
@@ -112,7 +116,8 @@ server may be crash-looping.
 - **Logs:** `~/.local/state/duet-reach/logs/`, one file per repo, rotated on each fresh start (the previous one is kept as
   `.log.1`). `XDG_STATE_HOME` is honoured.
 
-- **Trust:** `on` never trusts a repo by itself. `trust` lists every setting in the repo's `.claude`
+- **Trust:** `on` never trusts a repo by itself. `trust-confirm` refuses while the `ask` rule from `protect` is
+  missing from `~/.claude/settings.json`, and `doctor` warns about it. `trust` lists every setting in the repo's `.claude`
   settings files and `.mcp.json`, in subfolders too, the header of skills and agents that set hooks or permissions, the whole
   file if it runs a shell, and git settings a clone doesn't write. Git hooks and workflow scripts are only named. `node_modules` is not looked into. `trust-confirm`
   takes one repo and the code `trust` showed; if any of those files changed since, it refuses and shows

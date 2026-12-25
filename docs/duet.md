@@ -149,8 +149,8 @@ commands:
 
 Keep `trust-confirm` out of `allow`, and don't allow `duet-reach *`: that command trusts a repo, so you
 must approve it each time. The `ask` rule makes Claude Code ask you even in auto mode
-([docs](https://code.claude.com/docs/en/permissions)). Put the same `ask` rule in
-`~/.claude/settings.json` too: sessions in your other repos can also run duet-reach.
+([docs](https://code.claude.com/docs/en/permissions)). `duet-reach init` or `duet-reach protect` adds the
+same rule to `~/.claude/settings.json`, for your other sessions.
 
 Never run this session with bypassPermissions.
 

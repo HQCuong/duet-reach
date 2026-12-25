@@ -8,9 +8,11 @@ import { trustReport } from '../trust/report.js';
 import { repoTrust } from '../trust/repo-trust.js';
 import { trustKey } from '../trust/root.js';
 import { saveTrust } from '../trust/store.js';
+import { refused } from './checks.js';
 import { failed } from './context.js';
 import type { Ctx, Result } from './context.js';
 import { findRepo } from './find-repo.js';
+import { askRuleCheck } from './protect.js';
 
 export interface TrustArgs {
   id: string;
@@ -61,6 +63,8 @@ export async function runTrustConfirm(ctx: Ctx, { id, code }: TrustConfirmArgs):
   }
   const target = await findTrustTarget(ctx, id);
   if (target.trusted) return alreadyTrusted(target);
+  const asks = await askRuleCheck(ctx);
+  if (!asks.ok) return refused([asks]);
   const report = await trustReport(target.repo.path);
   if (report.unchecked.length > 0 || report.code !== code) {
     const { data, text } = preview(target.repo, report);

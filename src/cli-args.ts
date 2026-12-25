@@ -13,6 +13,7 @@ export interface CliArgs {
   on: boolean;
   trust?: 'trusted' | 'untrusted';
   yes: boolean;
+  remove: boolean;
   roots: string[];
   depth?: number;
   entry?: string;
@@ -30,6 +31,7 @@ const OPTIONS = {
   entry: { type: 'string' },
   replace: { type: 'string' },
   yes: { type: 'boolean' },
+  remove: { type: 'boolean' },
   help: { type: 'boolean', short: 'h' },
   version: { type: 'boolean', short: 'v' },
 } as const;
@@ -71,6 +73,7 @@ export function parseCli(argv: string[]): CliArgs {
     on: values.on ?? false,
     trust: parseTrust(values.trusted, values.untrusted),
     yes: values.yes ?? false,
+    remove: values.remove ?? false,
     roots: values.root ?? [],
     depth: parseDepth(values.depth),
     entry: values.entry,

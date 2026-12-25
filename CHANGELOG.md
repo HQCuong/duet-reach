@@ -16,7 +16,12 @@ releases may include breaking changes, which are always called out below.
 
 - `duet-reach trust <id>` shows a repo's git origin and what trusting it turns on, and changes nothing.
   `duet-reach trust-confirm <id> <code>` then trusts that one repo, so a new repo no longer needs a
-  terminal. If you locked down the entry-point session, add the new `allow` and `ask` rules from the
+  terminal.
+- `duet-reach protect` adds one `ask` rule to `~/.claude/settings.json`, so Claude Code always asks you before
+  a repo is trusted. `init` does it too. **If you set up duet-reach before this version, run it once:**
+  `trust-confirm` refuses without the rule, and `doctor` warns. Run `duet-reach protect --remove` before you
+  uninstall.
+- If you locked down the entry-point session, add the new `allow` and `ask` rules from the
   [guide](./docs/duet.md#locking-down-the-entry-point-session).
 
 ### Fixed

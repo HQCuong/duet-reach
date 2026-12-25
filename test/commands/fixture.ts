@@ -1,6 +1,7 @@
 import { appendFile, chmod, mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { ASK_RULE } from '../../src/ask-rule/edit.js';
 import { FakeBackend } from '../../src/backend/fake.js';
 import { labelFor } from '../../src/backend/label.js';
 import type { Ctx } from '../../src/commands/context.js';
@@ -14,6 +15,8 @@ export const CONNECTED = `[2026-12-15T08:00:01.000Z] Connected · ${SESSION_URL}
 export function servingLine(at: Date): string {
   return `[${at.toISOString()}] Serving /x · Spawn mode: same-dir · Environment ID: env_01ABC\n`;
 }
+
+export const ASK_SETTINGS = `${JSON.stringify({ permissions: { ask: [ASK_RULE] } }, null, 2)}\n`;
 
 export interface Fixture {
   tmp: string;
@@ -84,5 +87,7 @@ export async function createFixture(): Promise<Fixture> {
     cleanup: () => rm(tmp, { recursive: true, force: true }),
   };
   await f.trust(appPath, webPath);
+  await mkdir(join(tmp, '.claude'));
+  await writeFile(join(tmp, '.claude/settings.json'), ASK_SETTINGS);
   return f;
 }

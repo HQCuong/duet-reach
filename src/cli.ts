@@ -16,12 +16,20 @@ import { runOn } from './commands/on.js';
 import { runRule } from './commands/rule.js';
 import { runStatus } from './commands/status.js';
 import { loadConfig } from './config.js';
-import { DuetReachError, NoUserIdError, UsageError, redactCredentials } from './errors.js';
+import {
+  DuetReachError,
+  HomeMissingError,
+  NoUserIdError,
+  UsageError,
+  redactCredentials,
+} from './errors.js';
 import { configPath, stateDir } from './paths.js';
 import { tightenExisting } from './private-fs.js';
 import { realRunner } from './runner.js';
 import { plistDir } from './state-layout.js';
 import { closest } from './suggest.js';
+import { rulePlaces } from './ask-rule/store.js';
+import { runProtect } from './commands/protect.js';
 import { runTrust, runTrustConfirm } from './commands/trust.js';
 import { packageVersion } from './version.js';
 
@@ -38,6 +46,8 @@ Commands:
   trust-confirm <id> <code>
                     Trust that one repo, with the code \`trust\` showed
   doctor            Check config, roots, claude and trust
+  protect           Make Claude Code always ask you before a repo is trusted
+                    (init does this too; --remove: undo it before uninstalling)
   init              Create the config (--root <dir> ..., --depth <n>, --yes)
   rule              Print the rule to paste into Duet (--entry <session name>)
 
@@ -140,6 +150,16 @@ const COMMANDS: Record<string, CommandDef> = {
     maxArgs: 0,
     standalone: ({ roots, depth, yes }, { env, isTTY }) =>
       runInit({ roots, depth, yes, env, isTTY }),
+  },
+  // Needs no config, so the rule can still be removed when the config is broken or gone.
+  protect: {
+    flags: ['remove'],
+    minArgs: 0,
+    maxArgs: 0,
+    standalone: ({ remove }, { env }) => {
+      if (!env.HOME) throw new HomeMissingError();
+      return runProtect(rulePlaces(env.HOME, stateDir(env)), { remove });
+    },
   },
   rule: {
     flags: ['entry'],

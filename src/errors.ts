@@ -82,6 +82,14 @@ export class TrustNotSavedError extends DuetReachError {
   }
 }
 
+export class AskRuleError extends DuetReachError {
+  constructor(file: string, reason: string) {
+    super(
+      `Could not change ${file}: ${reason}. Nothing was changed. Add or remove "Bash(*trust-confirm*)" under permissions.ask by hand.`,
+    );
+  }
+}
+
 export class UsageError extends DuetReachError {}
 
 export class NoUserIdError extends DuetReachError {

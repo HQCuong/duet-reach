@@ -39,9 +39,11 @@ tool servers. It can also allow actions without asking you
 - It sets one key for that repo in `~/.claude.json`, under the lock Claude Code uses, and reads it back.
   If the file is not in the format Claude Code writes, it changes nothing.
 - **The code is not proof that a person agreed.** Whoever can run `trust` can read it and run
-  `trust-confirm`. Your approval is what protects you, so make Claude Code ask for it every time: put
-  the `ask` rule from [Locking down](./duet.md#locking-down-the-entry-point-session) in
-  `~/.claude/settings.json`, so it holds in every session on this Mac, and never allow `duet-reach *`.
+  `trust-confirm`. Your approval is what protects you. `init` and `duet-reach protect` add the `ask` rule
+  `Bash(*trust-confirm*)` to `~/.claude/settings.json`, so Claude Code asks you in every session on this Mac,
+  and `trust-confirm` refuses while that rule is missing. Never allow `duet-reach *`.
+- The rule stops a mistake, not an attacker: a session that may edit your settings, or run any program without
+  asking, can get around it. It covers the Bash tool only.
 - It shows settings, not the scripts or plugin folders they point to, nor what is in `node_modules`, and
   cannot say whether a command is safe. A script outside `.claude` can change without changing the code.
   Trust also covers what the repo brings in later, for example after a `git pull`.

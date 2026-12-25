@@ -10,6 +10,7 @@ import { formatCheck } from './checks.js';
 import { failed } from './context.js';
 import type { Ctx, Result } from './context.js';
 import { entryChecks } from './entry.js';
+import { askRuleCheck } from './protect.js';
 
 export type DoctorArgs = Record<string, never>;
 
@@ -63,6 +64,12 @@ async function allReposTrustCheck(ctx: Ctx, trust: Trust): Promise<Check> {
   };
 }
 
+// A warning only: everything but trusting a repo works without the rule.
+async function askRuleWarning(ctx: Ctx): Promise<Check> {
+  const check = await askRuleCheck(ctx);
+  return check.ok ? check : { ...check, ok: true, warn: true };
+}
+
 function report(checks: Check[]): Result {
   const text = checks.map(formatCheck).join('\n');
   const failures = checks.filter((check) => !check.ok).map((check) => check.message);
@@ -79,6 +86,7 @@ export async function runDoctor(ctx: Ctx, _args: DoctorArgs): Promise<Result> {
     checkPlatform(ctx.platform),
     ...(await entryChecks(ctx)),
     ...(await loadedTrustChecks(ctx, trust)),
+    await askRuleWarning(ctx),
     await allReposTrustCheck(ctx, trust),
   ]);
 }

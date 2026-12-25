@@ -8,10 +8,13 @@ import {
   HomeMissingError,
   NoRootsError,
 } from '../errors.js';
-import { configPath, expandHome } from '../paths.js';
+import { configPath, expandHome, stateDir } from '../paths.js';
 import { validateRoots } from '../roots.js';
 import { which } from '../which.js';
+import { rulePlaces } from '../ask-rule/store.js';
+import { failed, messageOf } from './context.js';
 import type { Result } from './context.js';
+import { protect } from './protect.js';
 
 export interface InitOptions {
   roots?: string[];
@@ -61,6 +64,11 @@ async function chooseRoots(opts: InitOptions): Promise<string[]> {
   return roots;
 }
 
+// The config is already saved, so a settings file that cannot be changed is only reported.
+async function addAskRule(home: string, state: string): Promise<Result> {
+  return protect(rulePlaces(home, state)).catch((error: unknown) => failed(messageOf(error)));
+}
+
 export async function runInit(opts: InitOptions): Promise<Result> {
   const home = opts.env.HOME;
   if (!home) throw new HomeMissingError();
@@ -78,13 +86,19 @@ export async function runInit(opts: InitOptions): Promise<Result> {
     ...(opts.depth === undefined ? {} : { depth: opts.depth }),
   });
   await saveConfig(cfg, path);
+  const asks = await addAskRule(home, stateDir(opts.env));
   const text = [
     `Wrote ${path}`,
     `claude: ${claudePath}`,
     `roots: ${roots.join(', ')}`,
+    asks.text,
     '',
     'One-time steps:',
     ...NEXT_STEPS.map((step, i) => `${i + 1}. ${step}`),
   ].join('\n');
-  return { ok: true, data: { configPath: path, config: cfg, nextSteps: NEXT_STEPS }, text };
+  return {
+    ok: true,
+    data: { configPath: path, config: cfg, nextSteps: NEXT_STEPS, askRule: asks.data },
+    text,
+  };
 }

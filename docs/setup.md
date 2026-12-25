@@ -73,6 +73,10 @@ Other settings, all optional, go in the same file:
 | `waitSeconds` | 45      | How long `on` waits for a server to connect                                                                                                 |
 | `entry`       | none    | The repo that runs your entry-point session, if you [run it in the background](./duet.md#running-the-entry-point-session-in-the-background) |
 
+`init` also adds one `ask` rule, `Bash(*trust-confirm*)`, to `~/.claude/settings.json`, so Claude Code always
+asks you before a repo is trusted. It changes nothing else there and says what it did. Set up before this
+version? Run `duet-reach protect` once to get it.
+
 `init` also saves `claudePath` and `env` (the `PATH` and `HOME` the servers get).
 
 ## Update
@@ -81,17 +85,22 @@ Other settings, all optional, go in the same file:
 npm i -g duet-reach@latest
 ```
 
-Update your copy of the [skill](./duet.md#teach-duet-to-use-it) when the changelog says it changed. Servers that
+Coming from 0.5.0 or older, run `duet-reach protect` once (see [above](#one-time-setup)). Update your copy of the [skill](./duet.md#teach-duet-to-use-it) when the changelog says it changed. Servers that
 are on keep running.
 
 ## Uninstall
 
 ```sh
 duet-reach off --all
+duet-reach protect --remove           # first, while duet-reach is still installed
 duet-reach off projects/duet-entry    # only if the entry-point session runs in the background
 npm rm -g duet-reach
 rm -r ~/.config/duet-reach ~/.local/state/duet-reach
 ```
+
+`protect --remove` takes out the `ask` rule duet-reach added to `~/.claude/settings.json`. It leaves a rule
+you wrote yourself. If duet-reach is already gone, delete `Bash(*trust-confirm*)` from `permissions.ask` in
+that file by hand; left there, it does no harm.
 
 Then close the entry-point session's terminal, if it has one, and remove the skill and its
 Rules from Duet.

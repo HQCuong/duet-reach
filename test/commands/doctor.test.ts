@@ -24,8 +24,22 @@ describe('doctor', () => {
     const r = await runDoctor(f.ctx(), {});
     expect(r.ok).toBe(true);
     const names = (r.data as { checks: { name: string }[] }).checks.map((c) => c.name);
-    expect(names).toEqual(['config', 'roots', 'claude', 'platform', 'trust-all']);
+    expect(names).toEqual(['config', 'roots', 'claude', 'platform', 'ask-rule', 'trust-all']);
     expect(f.fake.calls.filter((c) => c.startsWith('start:'))).toHaveLength(0);
+  });
+
+  test('warns, without failing, when Claude Code is not set to ask before trust', async () => {
+    const settings = join(f.tmp, '.claude/settings.json');
+    for (const [text, message] of [
+      ['{}', 'Run "duet-reach protect"'],
+      ['{ // x', 'cannot be read for certain'],
+    ] as const) {
+      await writeFile(settings, text);
+      const r = await runDoctor(f.ctx(), {});
+      expect(r.ok).toBe(true);
+      expect(r.text).toMatch(/warn {2}ask-rule: /);
+      expect(r.text).toContain(message);
+    }
   });
 
   test('summarises repos that still need the trust prompt as a warning', async () => {

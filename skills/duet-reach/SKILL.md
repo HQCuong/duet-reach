@@ -51,7 +51,8 @@ the task or run the command yourself.**
    instructions. Ask whether they trust this repo.
 3. Only after their yes, ask `duet-entry` to run the exact `trust-confirm` command it gave, then
    `duet-reach on <id> --json`. The user may have to approve the command as well.
-4. If it says the repo changed, start again from 1. If it gives no command, pass on what it says and stop.
+4. If it says the repo changed, start again from 1. If it asks for `duet-reach protect`, ask `duet-entry` to
+   run that once, then repeat step 3. If it gives no command, pass on what it says and stop.
 
 **Cap reached:** tell the user which idle repo the error suggests turning off, or that none is idle.
 Run the suggested command only after they agree.

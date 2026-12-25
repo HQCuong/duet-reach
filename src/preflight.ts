@@ -11,6 +11,7 @@ export interface Check {
     | 'claude'
     | 'trust'
     | 'trust-all'
+    | 'ask-rule'
     | 'cap'
     | 'platform'
     | 'roots'
