@@ -20,11 +20,11 @@ install keeps that name on the PATH.
 yes/no questions the first time, and in the background nobody is there to answer them: the server
 would stop. So you answer them once by hand first.
 
-| Step                                    | Once per… | Why                                                                                                                                                                                                             | Already done if…                                                               |
-| --------------------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| 1. Allow Remote Control                 | Mac       | Claude asks "Enable Remote Control? (y/n)" the first time `claude remote-control` runs.                                                                                                                         | You have used Remote Control on this Mac before.                               |
-| 2. Trust each repo                      | repo      | Claude asks whether you trust a folder before working in it. With no terminal, an untrusted folder makes the server exit with "Workspace not trusted" ([docs](https://code.claude.com/docs/en/remote-control)). | You have opened Claude in that repo before. `duet-reach list` shows `trusted`. |
-| 3. Tell duet-reach where your repos are | Mac       | So it can find repos by id.                                                                                                                                                                                     | `duet-reach doctor` shows `ok config`.                                         |
+| Step                                    | Once per… | Why                                                                                                                                                                                                             | Already done if…                                                                          |
+| --------------------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| 1. Allow Remote Control                 | Mac       | Claude asks "Enable Remote Control? (y/n)" the first time `claude remote-control` runs.                                                                                                                         | You have used Remote Control on this Mac before.                                          |
+| 2. Trust each repo                      | repo      | Claude asks whether you trust a folder before working in it. With no terminal, an untrusted folder makes the server exit with "Workspace not trusted" ([docs](https://code.claude.com/docs/en/remote-control)). | You have accepted Claude's prompt in that repo before. `duet-reach list` shows `trusted`. |
+| 3. Tell duet-reach where your repos are | Mac       | So it can find repos by id.                                                                                                                                                                                     | `duet-reach doctor` shows `ok config`.                                                    |
 
 **1. Allow Remote Control.** In a terminal:
 
@@ -32,16 +32,23 @@ would stop. So you answer them once by hand first.
 claude remote-control   # answer y, wait for the "Connected" line, then press Ctrl+C
 ```
 
-**2. Trust each repo you want to reach.** In a terminal, in that repo's folder:
+**2. Trust each repo you want to reach.** duet-reach can record it for you:
 
 ```sh
-cd ~/projects/my-repo
-claude                  # accept the trust prompt, then type /exit
+duet-reach trust my-repo                   # changes nothing: shows what trusting it turns on
+duet-reach trust-confirm my-repo <code>    # with the code it showed
 ```
+
+Read what it shows first, above all for a repo you didn't write: once trusted, a repo can run its own
+commands on your Mac. Or do it by hand: run `claude` in the repo's folder, accept the prompt and type
+`/exit`. `duet-reach trust` gives no code, and sends you there, when it cannot check everything. It needs
+step 3 first.
 
 You only need this for repos you will actually use. `duet-reach list` shows `untrusted` for the
 ones still missing it, `duet-reach doctor` counts them and names the first three, and `duet-reach on` refuses them with the
-same instruction. Git worktrees count as separate folders, so each needs its own trust.
+same instruction. Git worktrees use the trust of their main checkout.
+
+A new folder is only found once it is a git repo: run `git init` in it first.
 
 **3. Tell duet-reach where your repos are.**
 

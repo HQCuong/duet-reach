@@ -12,6 +12,8 @@ duet-reach on <id> --replace <other>  # turn an idle repo off, then this one on
 duet-reach off <id>        # stop one server
 duet-reach off --all       # stop every server except the one set as `entry`
 duet-reach status [id]     # managed servers, or one repo
+duet-reach trust <id>      # show what trusting a repo turns on; changes nothing
+duet-reach trust-confirm <id> <code>  # trust that one repo, with the code `trust` showed
 duet-reach doctor          # check config, roots, claude and trust
 duet-reach rule            # print the older one-text rule for Duet (the skill replaces it)
 ```
@@ -49,6 +51,11 @@ Add `--json` to any command for machine-readable output. The JSON is the command
   it left the entry-point session on.
 - `doctor` returns `{ checks }`, each with `name`, `ok`, `message` and sometimes `warn`. `init`
   returns `{ configPath, config, nextSteps }`.
+- `trust` returns `id`, `path`, `trusted: false`, `origin`, `findings` (rows of `group`, `file` and
+  `detail`), `unchecked`, `notes` and `confirm`, the command that trusts the repo. `confirm` is absent when
+  something is in `unchecked`. `trust-confirm` returns `{ id, path, trusted: true, changed }`. If the
+  repo is not what was shown, it fails with `error` and the fields of `trust`. For a repo that is
+  already trusted, both return `changed: false`.
 - `rule` returns `{ rule }`. A link gives the same JSON as the repo's id.
 - `status` returns `{ servers }`: a list of rows with `id`, `state`, `pid`, `since`, `runs`,
   `lastExit`, `logPath`, `environmentId`, `sessionUrl` and `idleSince` (only when no session is open). `status <id>` returns the same shape
@@ -101,9 +108,15 @@ server may be crash-looping.
   `--replace`, or just an `off` if more servers run than the cap allows. `--replace` checks the other
   repo again and changes nothing if it is the `entry` repo, is `starting` or `crash-looping`, has an
   open session or had one in the last 5 minutes. duet-reach never stops anything you didn't name.
-- **Worktrees:** can be turned on and are marked in `list`. Each needs its own trust prompt.
+- **Worktrees:** can be turned on and are marked in `list`. They use the trust of their main checkout.
 - **Logs:** `~/.local/state/duet-reach/logs/`, one file per repo, rotated on each fresh start (the previous one is kept as
   `.log.1`). `XDG_STATE_HOME` is honoured.
+
+- **Trust:** `on` never trusts a repo by itself. `trust` lists every setting in the repo's `.claude`
+  settings files and `.mcp.json`, in subfolders too, skills and agents that carry hooks, permissions or
+  shell lines, and git settings a clone doesn't write. `node_modules` is not looked into. `trust-confirm`
+  takes one repo and the code `trust` showed; if any of those files changed since, it refuses and shows
+  them again. See the [security model](./security.md#trusting-a-repo).
 
 ## Limits
 

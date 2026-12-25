@@ -55,7 +55,7 @@ duet-reach init --root ~/projects     # the folder that holds your repos
 **2. Trust each repo you want to use**, once
 
 ```sh
-cd ~/projects/my-repo && claude       # accept the prompt, then type /exit
+duet-reach trust my-repo              # shows what trusting it turns on, and the command to confirm
 ```
 
 **3. Try it**

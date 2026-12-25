@@ -42,7 +42,7 @@ claude remote-control --name duet-entry
 ## Teach Duet to use it
 
 Without this, Duet may open a session in a repo with its own "create session" tool. In our test that
-session stayed pending, waiting for a server that wasn't running. A skill and three Rules make Duet go
+session stayed pending, waiting for a server that wasn't running. A skill and four Rules make Duet go
 through duet-reach instead, so you can just say "update this PR", "fix this issue" or "explain how
 this works". Your Mac comes first; for repo work only, Duet falls back to a cloud session when the
 entry-point session can't be reached, even after a message to wake it, and says why.
@@ -55,12 +55,13 @@ check in step 3.
 `duet-reach`, zip that folder and add it under Skills in Claude's settings. Or attach the file in Duet
 and ask it to save the skill to your account without rewriting it.
 
-**2. Add three Rules** in Duet's settings:
+**2. Add four Rules** in Duet's settings:
 
 | Action                                                                                                                             | Claude         |
 | ---------------------------------------------------------------------------------------------------------------------------------- | -------------- |
 | `Answer about my repos' code or open a cloud session for it without first trying duet-entry on my Mac, using the duet-reach skill` | Won't do this  |
 | `Turn off a repo to make room for another one, including by messaging duet-entry`                                                  | Asks you first |
+| `Trust a repo on my Mac (duet-reach trust-confirm), including by messaging duet-entry`                                             | Asks you first |
 | `Install, upgrade, delete or restart a tool on my Mac, including by messaging duet-entry`                                          | Asks you first |
 
 If Duet asks for approval each time it messages a session, you can also add
@@ -138,11 +139,17 @@ commands:
       "Bash(duet-reach on *)",
       "Bash(duet-reach off *)",
       "Bash(duet-reach status*)",
-      "Bash(duet-reach doctor*)"
-    ]
+      "Bash(duet-reach doctor*)",
+      "Bash(duet-reach trust *)"
+    ],
+    "ask": ["Bash(*trust-confirm*)"]
   }
 }
 ```
+
+Keep `trust-confirm` out of `allow`, and don't allow `duet-reach *`: that command trusts a repo, so you
+must approve it each time. The `ask` rule makes Claude Code ask you even in auto mode
+([docs](https://code.claude.com/docs/en/permissions)).
 
 Never run this session with bypassPermissions.
 

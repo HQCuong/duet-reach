@@ -13,11 +13,34 @@ What duet-reach checks and what it doesn't protect. See also [locking down the e
 - The repo's real path (symlinks resolved) must sit inside a configured root.
 - `on` refuses when it can't confirm the trust prompt was accepted (for example, an unreadable
   `~/.claude.json`).
+- `on` never records trust itself. Only `trust-confirm` does, see [Trusting a repo](#trusting-a-repo).
 - `on` refuses a relative `claudePath` or `env.PATH` entry, since each server runs inside its repo.
 - The config, plists, sidecars and logs folder are owner-only (folders `0700`, files `0600`).
 - Child processes are started with a fixed argument list and no shell.
 - No network listener and no port are opened.
 - launchd plists live in the tool's state folder (`~/.local/state/duet-reach/`), never in
   `~/Library/LaunchAgents`.
+
+## Trusting a repo
+
+A trusted repo can run its own commands on your Mac: hooks and helper commands in its settings, and
+tool servers. It can also allow actions without asking you
+([Claude Code's docs](https://code.claude.com/docs/en/permissions#project-allow-rules-and-workspace-trust)).
+
+- `duet-reach trust <id>` only reads and shows. `duet-reach trust-confirm <id> <code>` writes. The code
+  covers the repo's path, its git config and the content of every Claude Code file in it, so a change
+  in between is refused.
+- It takes one repo. There is no "all", and it refuses worktrees, a repo that holds your home folder and
+  a repo whose git data is elsewhere. Trusting a parent folder does not cover the repos in it.
+- It sets one key for that repo in `~/.claude.json`, under the lock Claude Code uses, and reads it back.
+  If the file is not in the format Claude Code writes, it changes nothing.
+- **The code is not proof that a person agreed.** Whoever can run `trust` can read it and run
+  `trust-confirm`. Your approval is what protects you, so make Claude Code ask for it every time: add
+  the `ask` rule from [Locking down](./duet.md#locking-down-the-entry-point-session) and never
+  allow `duet-reach *`.
+- It shows settings, not the scripts they start, and cannot say whether a command is safe. Trust also
+  covers what the repo brings in later, for example after a `git pull`.
+- To take trust back, turn the repo off and set `hasTrustDialogAccepted` to `false` for its folder in
+  `~/.claude.json`.
 
 To report a vulnerability, see [SECURITY.md](../SECURITY.md).

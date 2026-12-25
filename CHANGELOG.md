@@ -14,8 +14,19 @@ releases may include breaking changes, which are always called out below.
 - The skill and troubleshooting guide wake a session that dropped, for example after the Mac slept, by
   messaging it before restarting anything or using a cloud session.
 
+- `duet-reach trust <id>` shows a repo's git origin and what trusting it turns on, and changes nothing.
+  `duet-reach trust-confirm <id> <code>` then trusts that one repo, so a new repo no longer needs a
+  terminal. If you locked down the entry-point session, add the new `allow` and `ask` rules from the
+  [guide](./docs/duet.md#locking-down-the-entry-point-session).
+
+### Fixed
+
+- A git worktree of a trusted repo is no longer refused: like Claude Code, duet-reach uses the trust of
+  the main checkout.
+
 ### Changed
 
+- `on` and `doctor` name `duet-reach trust` when a repo is not trusted.
 - The README is a short overview with a diagram; the reference moved to [`docs/`](./docs).
 - The README no longer has the rule to paste into Duet; the skill and Rules replace it. The
   `duet-reach rule` command still prints it.
