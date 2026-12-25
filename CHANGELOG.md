@@ -17,6 +17,7 @@ releases may include breaking changes, which are always called out below.
   `duet-reach trust-confirm <id> <code>` then trusts that one repo, so a new repo no longer needs a
   terminal. Claude Code's approval question shows in the entry-point session, not in the Duet chat, so the
   skill has Duet send you a link to it.
+- The skill tells Duet how to ask for your yes, so a session on the Mac can act on it without asking again.
 - For a folder that is not a git repo yet, `on`, `trust` and `status` say so and suggest `git init`.
 - `duet-reach protect` adds one `ask` rule to `~/.claude/settings.json`, so Claude Code always asks you before
   a repo is trusted. `init` does it too. **If you set up duet-reach before this version, run it once:**
