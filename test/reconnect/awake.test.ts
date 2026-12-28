@@ -28,6 +28,11 @@ describe('awakeMs', () => {
     expect(await awakeMs(sysctl(stdout, code))).toBeUndefined();
   });
 
+  test('cannot tell when the program cannot be started', async () => {
+    const broken: Runner = { run: () => Promise.reject(new Error('spawn EAGAIN')) };
+    expect(await awakeMs(broken)).toBeUndefined();
+  });
+
   test('this Mac can tell, and the time goes on (real sysctl)', async () => {
     const first = await awakeMs(realRunner);
     await new Promise((resolve) => setTimeout(resolve, 60));
