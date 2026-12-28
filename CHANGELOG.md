@@ -7,6 +7,8 @@ releases may include breaking changes, which are always called out below.
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-28
+
 ### Added
 
 - `duet-reach reconnect` restarts, in place, a repo whose session died, for example while the Mac slept. It
