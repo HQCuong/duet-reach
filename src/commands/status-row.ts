@@ -1,7 +1,7 @@
 import { readLog } from '../logfile.js';
 import { classify, parseLog } from '../logparse.js';
 import type { ServerState } from '../logparse.js';
-import { readAttempts } from '../reconnect/attempts.js';
+import { readRecord, stillLost } from '../reconnect/record.js';
 import { MAX_TRIES, countingAttempts } from '../reconnect/decide.js';
 import { logPath } from '../state-layout.js';
 import type { Ctx } from './context.js';
@@ -25,11 +25,11 @@ export interface StatusRow {
 export async function statusRow(ctx: Ctx, label: string, id: string): Promise<StatusRow> {
   const status = await ctx.backend.status(label);
   const log = logPath(ctx.stateDir, label);
-  const info = parseLog(await readLog(log), ctx.now());
+  const record = await readRecord(ctx.stateDir, label);
+  const info = stillLost(parseLog(await readLog(log), ctx.now()), record);
   const state = classify(status.loaded, info);
   const lost = state === 'on' && !info.sessionUrl ? info.lost : undefined;
-  const attempts = lost ? await readAttempts(ctx.stateDir, label) : [];
-  const gaveUp = lost && countingAttempts(attempts, lost.at, ctx.now()).length >= MAX_TRIES;
+  const gaveUp = lost && countingAttempts(record.attempts, lost.at, ctx.now()).length >= MAX_TRIES;
   return {
     id,
     state,

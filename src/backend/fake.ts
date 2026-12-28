@@ -9,6 +9,7 @@ export class FakeBackend implements Backend {
   onStart?: (spec: ServiceSpec) => void;
   onStop?: (label: string) => void;
   onRestart?: (label: string) => void;
+  readonly pids = new Map<string, number>();
   // A running session, unless a test says otherwise.
   child: boolean | undefined = true;
 
@@ -27,7 +28,14 @@ export class FakeBackend implements Backend {
     if (this.lingerCalls > 0) this.lingering.set(label, this.lingerCalls);
   }
 
-  async restart(label: string): Promise<void> {
+  private pidOf(label: string): number {
+    const pid = this.pids.get(label) ?? 1;
+    this.pids.set(label, pid);
+    return pid;
+  }
+
+  async restart(pid: number): Promise<void> {
+    const label = [...this.services.keys()].find((name) => this.pidOf(name) === pid) ?? '?';
     this.calls.push(`restart:${label}`);
     this.onRestart?.(label);
   }
@@ -45,7 +53,7 @@ export class FakeBackend implements Backend {
       return { loaded: true, pid: 1, runs: 1 };
     }
     const loaded = this.services.has(label) && !this.stale.has(label);
-    return loaded ? { loaded: true, pid: 1, runs: 1 } : { loaded: false };
+    return loaded ? { loaded: true, pid: this.pidOf(label), runs: 1 } : { loaded: false };
   }
 
   async listManaged(): Promise<string[]> {

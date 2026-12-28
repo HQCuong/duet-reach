@@ -12,7 +12,7 @@ duet-reach on <id> --replace <other>  # turn an idle repo off, then this one on
 duet-reach off <id>        # stop one server
 duet-reach off --all       # stop every server except the one set as `entry`
 duet-reach status [id]     # managed servers, or one repo
-duet-reach reconnect       # restart repos whose session is gone; running ones are left alone
+duet-reach reconnect [id]  # restart repos whose session is gone; running ones are left alone
 duet-reach reconnect --enable   # do it every 5 minutes; --disable turns that off
 duet-reach trust <id>      # show what trusting a repo turns on; changes nothing
 duet-reach trust-confirm <id> <code>  # trust that one repo, with the code `trust` showed
@@ -58,8 +58,8 @@ Add `--json` to any command for machine-readable output. The JSON is the command
 - `protect` returns `{ askRule, rule, settings }`. `askRule` is `added` or `present`; with `--remove` it is
   `removed`, `absent`, or `kept` when duet-reach didn't add the rule.
 - `reconnect` returns `{ sessions }`: one row per lost session with `id`, `outcome` (`back`, `other-session`,
-  `not-yet`, `waiting`, `gave-up` or `failed`), `detail` and sometimes `sessionUrl`. `--enable` and
-  `--disable` return `{ automatic }`.
+  `not-yet`, `waiting`, `gave-up` or `failed`), `detail` and sometimes `sessionUrl`. `busy: true` means another
+  reconnect was running and nothing was checked. `--enable` and `--disable` return `{ automatic }`.
 - `trust` returns `id`, `path`, `trusted: false`, `origin`, `findings` (rows of `group`, `file` and
   `detail`), `unchecked`, `notes` and `confirm`, the command that trusts the repo. `confirm` is absent when
   something is in `unchecked`. `trust-confirm` returns `{ id, path, trusted: true, changed }`. If the
@@ -106,11 +106,11 @@ server may be crash-looping.
 - **Session ends:** the server stays up and shows `on (idle)`; Duet can open a new session in the
   repo without turning it on again.
 - **Session drops:** a session can also stop by itself, for example after the Mac slept. The repo
-  then shows `on (session lost)`, and `on` doesn't restart it. `reconnect` does, in place: the server is
-  told to stop and launchd starts it again, so the repo is never turned off, and the same session came
+  then shows `on (session lost)`, and `on` doesn't restart it. `reconnect` does, in place: that one server
+  process is told to stop and launchd starts it again, so the repo is never turned off, and the same session came
   back each time we restarted one by hand. It acts only when the log says the session's process died at
   least 5 minutes ago, none connected since, the server is online, and it has no child process, checked
-  again right before. In any doubt it does nothing. After 3 restarts that didn't last it stops trying for
+  again right before. In any doubt it does nothing, nor when you opened another session in the repo since. After 3 restarts that didn't last it stops trying for
   6 hours, and `status` says so.
 - **Automatic reconnect:** `reconnect --enable` has launchd do that check every 5 minutes while the Mac is
   awake, so a lost session is back within about 10 minutes of the Mac waking. It is off until you turn it on, covers every

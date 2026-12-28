@@ -134,6 +134,7 @@ describe('parseLog', () => {
   test('empty or unknown text yields an empty result', () => {
     expect(parseLog('garbage\n', NOW)).toEqual({
       connected: false,
+      hadSession: false,
       offline: false,
       servingCountLast5Min: 0,
     });
@@ -141,7 +142,12 @@ describe('parseLog', () => {
 });
 
 describe('classify', () => {
-  const base: LogInfo = { connected: false, offline: false, servingCountLast5Min: 0 };
+  const base: LogInfo = {
+    connected: false,
+    hadSession: false,
+    offline: false,
+    servingCountLast5Min: 0,
+  };
 
   test('not loaded is off', () => {
     expect(classify(false, { ...base, connected: true })).toBe('off');

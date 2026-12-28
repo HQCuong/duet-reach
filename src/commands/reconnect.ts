@@ -1,110 +1,52 @@
-import { DEFAULT_POLL_MS, logSize, readLog, waitForConnected } from '../logfile.js';
-import { parseLog } from '../logparse.js';
-import { managedServices, serviceId } from '../managed-services.js';
-import type { ManagedService } from '../managed-services.js';
+import { managedServices } from '../managed-services.js';
 import { checkPlatform } from '../preflight.js';
 import type { Check } from '../preflight.js';
-import { readAttempts, writeAttempts } from '../reconnect/attempts.js';
-import { decide } from '../reconnect/decide.js';
-import type { Decision } from '../reconnect/decide.js';
+import { checkService } from '../reconnect/check.js';
+import type { Row } from '../reconnect/check.js';
+import { withReconnectLock } from '../reconnect/lock.js';
 import {
   disableSchedule,
   enableSchedule,
-  missingProgram,
   resumeSchedule,
   scheduleState,
 } from '../reconnect/schedule.js';
-import { logPath } from '../state-layout.js';
 import { refused } from './checks.js';
 import { failed, messageOf } from './context.js';
 import type { Ctx, Result } from './context.js';
+import { findTarget } from './find-target.js';
 
 export interface ReconnectArgs {
+  id?: string;
   enable: boolean;
   disable: boolean;
   quiet: boolean;
 }
 
-type Outcome = 'back' | 'other-session' | 'not-yet' | 'waiting' | 'gave-up' | 'failed';
-
-interface Row {
-  id: string;
-  outcome: Outcome;
-  detail: string;
-  sessionUrl?: string;
-}
-
-async function look(ctx: Ctx, label: string): Promise<{ decision: Decision; lostId?: string }> {
-  const { loaded, pid } = await ctx.backend.status(label);
-  const attempts = await readAttempts(ctx.stateDir, label);
-  // Read last, so that both say how things are now, not before the log was read.
-  const readInfo = async () => parseLog(await readLog(logPath(ctx.stateDir, label)), ctx.now());
-  const first = await readInfo();
-  const hasChild = first.lost && pid !== undefined ? await ctx.backend.hasChild(pid) : undefined;
-  const info = first.lost ? await readInfo() : first;
-  const decision = decide({ loaded, info, hasChild, attempts, now: ctx.now() });
-  return { decision, lostId: info.lost?.id };
-}
-
-async function restart(ctx: Ctx, label: string, id: string, lostId?: string): Promise<Row> {
-  const log = logPath(ctx.stateDir, label);
-  const from = await logSize(log);
-  await ctx.backend.restart(label);
-  // The old server may still log a line or two: only a session of the new one counts.
-  const info = await waitForConnected(
-    log,
-    from,
-    ctx.cfg.waitSeconds * 1000,
-    DEFAULT_POLL_MS,
-    ({ sessionUrl }) => sessionUrl !== undefined,
-  );
-  const { sessionUrl } = info ?? {};
-  if (!sessionUrl) {
-    return { id, outcome: 'not-yet', detail: 'restarted; it is still on and keeps trying' };
-  }
-  const same = lostId !== undefined && sessionUrl.endsWith(`_${lostId}`);
-  return same
-    ? { id, outcome: 'back', detail: 'the same session is back', sessionUrl }
-    : { id, outcome: 'other-session', detail: 'restarted with another session', sessionUrl };
-}
-
-async function checkOne(ctx: Ctx, service: ManagedService): Promise<Row | undefined> {
-  const { label } = service;
-  const id = serviceId(service);
-  try {
-    const { action, reason } = (await look(ctx, label)).decision;
-    if (action === 'none') return undefined;
-    if (action === 'wait') return { id, outcome: 'waiting', detail: reason };
-    if (action === 'give-up') return { id, outcome: 'gave-up', detail: reason };
-    // Looked at again at the last moment: a session may have come back since.
-    const { decision, lostId } = await look(ctx, label);
-    if (decision.action !== 'restart') return { id, outcome: 'waiting', detail: decision.reason };
-    // Saved first, so a restart that goes wrong still counts as a try.
-    await writeAttempts(ctx.stateDir, label, [...decision.attempts, ctx.now()]);
-    return await restart(ctx, label, id, lostId);
-  } catch (error) {
-    return { id, outcome: 'failed', detail: messageOf(error) };
-  }
-}
-
 function report(ctx: Ctx, rows: Row[], quiet: boolean): Result {
-  const lines = rows.map(({ id, detail, sessionUrl }) =>
-    [`${id}: ${detail}`, sessionUrl].filter(Boolean).join('  '),
-  );
-  const bad = rows.filter(({ outcome }) => outcome === 'failed');
   // In the background only what was done is worth a line in the log.
-  const shown = quiet
-    ? lines.filter((_, i) => !['waiting', 'gave-up'].includes(rows[i]?.outcome ?? ''))
-    : lines;
+  const worthALine = ({ outcome }: Row) => !quiet || !['waiting', 'gave-up'].includes(outcome);
   const stamp = quiet ? `[${ctx.now().toISOString()}] ` : '';
-  const none = quiet ? [] : ['No session is lost.'];
-  const text = (shown.length > 0 || quiet ? shown : none).map((line) => stamp + line).join('\n');
-  if (bad.length === 0) return { ok: true, data: { sessions: rows }, text };
-  return failed(
-    bad.map(({ id, detail }) => `${id}: ${detail}`).join('\n'),
-    { sessions: rows },
-    text,
-  );
+  const lines = rows
+    .filter(worthALine)
+    .map(({ id, detail, sessionUrl }) => `${stamp}${id}: ${detail}  ${sessionUrl ?? ''}`.trimEnd());
+  if (rows.length === 0 && !quiet) lines.push('No session is lost.');
+  const text = lines.join('\n');
+  const errors = rows.filter(({ outcome }) => outcome === 'failed');
+  if (errors.length === 0) return { ok: true, data: { sessions: rows }, text };
+  const error = errors.map(({ id, detail }) => `${id}: ${detail}`).join('\n');
+  return failed(error, { sessions: rows }, text);
+}
+
+async function checkAll(ctx: Ctx, query?: string): Promise<Row[]> {
+  const only = query === undefined ? undefined : (await findTarget(ctx, query)).label;
+  const rows: Row[] = [];
+  // One after the other: a restart needs the network, which may only just be back.
+  for (const service of await managedServices(ctx)) {
+    if (only !== undefined && service.label !== only) continue;
+    const row = await checkService(ctx, service);
+    if (row) rows.push(row);
+  }
+  return rows;
 }
 
 async function setSchedule(ctx: Ctx, on: boolean): Promise<Result> {
@@ -119,13 +61,10 @@ export async function runReconnect(ctx: Ctx, args: ReconnectArgs): Promise<Resul
   const platform = checkPlatform(ctx.platform);
   if (!platform.ok) return refused([platform]);
   if (args.enable || args.disable) return setSchedule(ctx, args.enable);
-  const rows: Row[] = [];
-  // One after the other: a restart needs the network, which may only just be back.
-  for (const service of await managedServices(ctx)) {
-    const row = await checkOne(ctx, service);
-    if (row) rows.push(row);
-  }
-  return report(ctx, rows, args.quiet);
+  const rows = await withReconnectLock(ctx.stateDir, () => checkAll(ctx, args.id));
+  if (rows) return report(ctx, rows, args.quiet);
+  const text = args.quiet ? '' : 'Another reconnect is running. Try again in a minute.';
+  return { ok: true, data: { sessions: [], busy: true }, text };
 }
 
 // Never fails `on` itself: the repo is already on.
@@ -143,21 +82,14 @@ export async function withSchedule(ctx: Ctx, result: Result): Promise<Result> {
 }
 
 export async function reconnectCheck(ctx: Ctx): Promise<Check> {
-  const say = (message: string, warn = false): Check => ({
-    name: 'reconnect',
-    ok: true,
-    ...(warn ? { warn } : {}),
-    message,
-  });
+  const again = 'Run "duet-reach reconnect --enable".';
   const state = await scheduleState(ctx);
-  if (state === 'off') {
-    return say('Automatic reconnect is off. "duet-reach reconnect --enable" turns it on.');
-  }
-  const missing = await missingProgram(ctx);
-  if (state === 'on' && !missing) return say('Automatic reconnect is on.');
-  const why = missing ? `${missing} is gone` : 'it is not running, as after a reboot';
-  return say(
-    `Automatic reconnect is set up but ${why}. Run "duet-reach reconnect --enable".`,
-    true,
-  );
+  const messages = {
+    off: 'Automatic reconnect is off. "duet-reach reconnect --enable" turns it on.',
+    on: 'Automatic reconnect is on.',
+    'not-running': `Automatic reconnect is set up but not running, as after a reboot. ${again}`,
+    broken: `Automatic reconnect cannot run: the program it was set up with is gone. ${again}`,
+  };
+  const warn = state === 'not-running' || state === 'broken';
+  return { name: 'reconnect', ok: true, ...(warn ? { warn } : {}), message: messages[state] };
 }

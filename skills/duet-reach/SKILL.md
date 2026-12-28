@@ -91,8 +91,8 @@ is running. For that repo, read `outcome`:
 
 - `back` or `other-session`: use the `sessionUrl` it returns. For `other-session`, tell the user that the
   earlier conversation did not come back.
-- `waiting` or `not-yet`: wait 5 minutes and run it again, once.
-- Anything else, or still no `sessionUrl`: tell the user the `detail`. Ask `duet-entry` to run
+- `waiting` or `not-yet`, or `busy` in the result: wait 5 minutes and run it again, once.
+- Anything else, no row for that repo, or still no `sessionUrl`: tell the user the `detail`, if any. Ask `duet-entry` to run
   `duet-reach off <id>`, then `duet-reach on <id> --json`, only after they agree.
 
 **`duet-entry` itself:** nobody can run a command for you. Tell the user it dropped and ask them to run

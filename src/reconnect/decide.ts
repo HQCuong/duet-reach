@@ -46,7 +46,11 @@ export function decide({ loaded, info, hasChild, attempts, now }: Facts): Decisi
   if (info.offline) return wait('the server is offline');
   if (hasChild !== false) return wait('a session process may still be running');
   if (counting.length >= MAX_TRIES) {
-    return { action: 'give-up', reason: `${MAX_TRIES} restarts did not help`, attempts: counting };
+    return {
+      action: 'give-up',
+      reason: `${MAX_TRIES} restarts did not help; turn the repo off and on`,
+      attempts: counting,
+    };
   }
   const last = counting.at(-1);
   if (last && now.getTime() - last.getTime() < BETWEEN_TRIES) return wait('it was just restarted');

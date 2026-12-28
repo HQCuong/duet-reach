@@ -43,7 +43,7 @@ Commands:
                     (--replace <id>: turn that idle repo off first)
   off <id|link>     Stop one server (--all: all but the entry-point session)
   status [id|link]  Show managed servers, or one repo
-  reconnect         Restart repos whose session is gone; running ones are left alone
+  reconnect [id]    Restart repos whose session is gone; running ones are left alone
                     (--enable, --disable: do it every 5 minutes)
   trust <id|link>   Show what trusting a repo turns on; changes nothing
   trust-confirm <id> <code>
@@ -131,10 +131,13 @@ const COMMANDS: Record<string, CommandDef> = {
   reconnect: {
     flags: ['enable', 'disable', 'quiet'],
     minArgs: 0,
-    maxArgs: 0,
-    build: ({ enable, disable, quiet }) => {
+    maxArgs: 1,
+    build: ({ enable, disable, quiet, positionals: [id] }) => {
       if (enable && disable) throw new UsageError('Use --enable or --disable, not both.');
-      return (ctx) => runReconnect(ctx, { enable, disable, quiet });
+      if (id !== undefined && (enable || disable)) {
+        throw new UsageError('--enable and --disable are for all repos; leave out the id.');
+      }
+      return (ctx) => runReconnect(ctx, { id, enable, disable, quiet });
     },
   },
   trust: {

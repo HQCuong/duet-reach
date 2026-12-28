@@ -1,4 +1,4 @@
-import { appendFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { appendFile, mkdir, readFile, rm, stat, utimes, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { main } from '../../src/cli.js';
@@ -7,7 +7,7 @@ import { runOff } from '../../src/commands/off.js';
 import { runOn } from '../../src/commands/on.js';
 import { runReconnect } from '../../src/commands/reconnect.js';
 import { runStatus } from '../../src/commands/status.js';
-import { readAttempts, writeAttempts } from '../../src/reconnect/attempts.js';
+import { readRecord, writeRecord } from '../../src/reconnect/record.js';
 import { logPath } from '../../src/state-layout.js';
 import { CONNECTED, NOW, createFixture, servingLine } from './fixture.js';
 import type { Fixture } from './fixture.js';
@@ -89,7 +89,7 @@ describe('reconnect', () => {
     f.fake.onRestart = () => void appendFile(log(), `[${NOW.toISOString()}] Ready\n`);
     const r = await check();
     expect(r.ok).toBe(true);
-    expect(r.text).toContain('it is still on and keeps trying');
+    expect(r.text).toContain('no session yet; the repo stays on');
     expect(restarts()).toEqual([`restart:${f.appLabel}`]);
     expect((await f.fake.status(f.appLabel)).loaded).toBe(true);
   });
@@ -103,7 +103,9 @@ describe('reconnect', () => {
 
   test('gives up after 3 tries, says so in status, and off starts afresh', async () => {
     await appendFile(log(), died(10));
-    await writeAttempts(f.stateDir, f.appLabel, [minutes(30), minutes(25), minutes(20)]);
+    await writeRecord(f.stateDir, f.appLabel, {
+      attempts: [minutes(30), minutes(25), minutes(20)],
+    });
     expect((await check()).text).toContain('3 restarts did not help');
     expect(restarts()).toEqual([]);
     const status = await runStatus(f.ctx(), {});
@@ -112,10 +114,11 @@ describe('reconnect', () => {
       servers: [{ lostSince: minutes(10).toISOString(), reconnectGaveUp: true }],
     });
     await runOff(f.ctx(), { id: 'app' });
-    expect(await readAttempts(f.stateDir, f.appLabel)).toEqual([]);
+    expect(await readRecord(f.stateDir, f.appLabel)).toEqual({ attempts: [] });
   });
 
   test('counts a try even when the restart fails, and checks the other repos', async () => {
+    f.fake.pids.set(f.webLabel, 2);
     await runOn(f.ctx(), { id: 'root/x/web' });
     f.fake.calls.length = 0;
     await appendFile(log(), died(10));
@@ -130,14 +133,97 @@ describe('reconnect', () => {
       error: 'root/team/app: boom',
       sessions: [{ outcome: 'failed' }, { outcome: 'back' }],
     });
-    expect(await readAttempts(f.stateDir, f.appLabel)).toEqual([NOW]);
+    expect((await readRecord(f.stateDir, f.appLabel)).attempts).toEqual([NOW]);
+  });
+
+  test('two runs at once restart it once', async () => {
+    await appendFile(log(), died(10));
+    const results = await Promise.all([check(), check()]);
+    expect(restarts()).toEqual([`restart:${f.appLabel}`]);
+    expect(results.map(({ data }) => (data as { busy?: boolean }).busy).sort()).toEqual([
+      true,
+      undefined,
+    ]);
+  });
+
+  test('a lock left by a killed run expires, a fresh one does not', async () => {
+    await appendFile(log(), died(10));
+    const lock = join(f.stateDir, 'reconnect/lock');
+    await mkdir(lock, { recursive: true });
+    expect((await check()).data).toEqual({ sessions: [], busy: true });
+    const old = new Date(Date.now() - 16 * 60_000);
+    await utimes(lock, old, old);
+    expect((await check()).data).toMatchObject({ sessions: [{ outcome: 'back' }] });
+    await expect(stat(lock)).rejects.toThrow();
+  });
+
+  test('does not trust a check the Mac slept through', async () => {
+    await appendFile(log(), died(10));
+    let slept = 0;
+    let looks = 0;
+    vi.spyOn(f.fake, 'hasChild').mockImplementation(async () => {
+      looks += 1;
+      if (looks === 2) slept = 3_600_000;
+      return false;
+    });
+    const ctx = { ...f.ctx({ waitSeconds: 0.3 }), now: () => new Date(NOW.getTime() + slept) };
+    const r = await runReconnect(ctx, CHECK);
+    expect(r.data).toMatchObject({ sessions: [{ outcome: 'waiting' }] });
+    expect(restarts()).toEqual([]);
+    expect((await readRecord(f.stateDir, f.appLabel)).attempts).toEqual([]);
+  });
+
+  test('signals the very process it looked at', async () => {
+    f.fake.pids.set(f.appLabel, 4321);
+    await appendFile(log(), died(10));
+    const restart = vi.spyOn(f.fake, 'restart');
+    await check();
+    expect(restart.mock.calls).toEqual([[4321]]);
+  });
+
+  test('a restart that brought no session is not forgotten', async () => {
+    await appendFile(log(), died(10));
+    f.fake.onRestart = () =>
+      void appendFile(log(), `${servingLine(NOW)}[${NOW.toISOString()}] Ready\n`);
+    const at = (later: number) => ({
+      ...f.ctx({ waitSeconds: 0.3 }),
+      now: () => new Date(NOW.getTime() + later * 60_000),
+    });
+    const outcomes = [];
+    for (const later of [0, 2, 5, 10, 15]) {
+      const { data } = await runReconnect(at(later), CHECK);
+      outcomes.push((data as { sessions: { outcome: string }[] }).sessions[0]?.outcome);
+    }
+    expect(outcomes).toEqual(['not-yet', 'waiting', 'not-yet', 'not-yet', 'gave-up']);
+    expect((await runStatus(at(15), {})).text).toContain('(session lost; 3 restarts');
+    await appendFile(log(), CONNECTED);
+    expect((await runReconnect(at(20), CHECK)).data).toEqual({ sessions: [] });
+  });
+
+  test('does not bring a session back over one that was opened after it', async () => {
+    const other = CONNECTED.replace('01XYZ', '01NEW');
+    const ended = `[${minutes(8).toISOString()}] Session completed (1m) cse_01NEW\n`;
+    await appendFile(log(), died(10) + other + ended);
+    expect((await check()).data).toEqual({ sessions: [] });
+  });
+
+  test('checks one repo when it is named', async () => {
+    f.fake.pids.set(f.webLabel, 2);
+    await runOn(f.ctx(), { id: 'root/x/web' });
+    f.fake.calls.length = 0;
+    await appendFile(log(), died(10));
+    expect((await check({ id: 'root/x/web' })).data).toEqual({ sessions: [] });
+    expect(restarts()).toEqual([]);
+    await check({ id: 'app' });
+    expect(restarts()).toEqual([`restart:${f.appLabel}`]);
+    await expect(check({ id: 'nope' })).rejects.toThrow('No repo matches');
   });
 
   test('a damaged record of tries counts as none', async () => {
     await mkdir(join(f.stateDir, 'reconnect'), { recursive: true });
-    for (const text of ['x', '{}', '["soon"]']) {
+    for (const text of ['x', '[]', 'null', '{"attempts":["soon"],"lost":{"id":1}}']) {
       await writeFile(join(f.stateDir, 'reconnect', `${f.appLabel}.json`), text);
-      expect(await readAttempts(f.stateDir, f.appLabel)).toEqual([]);
+      expect(await readRecord(f.stateDir, f.appLabel)).toEqual({ attempts: [] });
     }
   });
 
@@ -195,12 +281,19 @@ describe('the background check', () => {
     expect(r.text).toContain('Warning: Automatic reconnect could not start: boom');
   });
 
-  test('doctor warns when the program it runs is gone', async () => {
-    await check({ enable: true });
-    await rm(f.claudePath);
-    expect((await runDoctor(f.ctx(), {})).text).toContain(
-      'is gone. Run "duet-reach reconnect --enable"',
-    );
+  test('doctor warns when the program it was set up with is gone, and `on` repairs it', async () => {
+    const old = join(f.tmp, 'old-node');
+    await writeFile(old, '');
+    const ctx = f.ctx();
+    ctx.self = { ...ctx.self, argv: [old, f.claudePath] };
+    await runReconnect(ctx, { ...CHECK, enable: true });
+    await runOn(f.ctx(), { id: 'app' });
+    expect(job()?.argv[0]).toBe(old);
+    await rm(old);
+    expect((await runDoctor(f.ctx(), {})).text).toContain('the program it was set up with is gone');
+    await runOn(f.ctx(), { id: 'app' });
+    expect(job()?.argv[0]).toBe(f.claudePath);
+    expect((await runDoctor(f.ctx(), {})).text).toContain('Automatic reconnect is on.');
   });
 
   test('quiet prints nothing unless it did something', async () => {

@@ -37,7 +37,7 @@ describe('source guards', () => {
     for (const name of imported) expect(name).not.toMatch(/^(exec|execSync|spawn|spawnSync|fork)$/);
   });
 
-  test('only launchctl and /bin/ps are run, launchctl with bootstrap, bootout, kill or print', async () => {
+  test('only launchctl and /bin/ps are run, launchctl with bootstrap, bootout or print', async () => {
     for (const [file, text] of await sources()) {
       for (const [, program] of text.matchAll(/\.run\(\s*([^,)]+)/g)) {
         const allowed = file === 'src/backend/processes.ts' ? 'PS' : "'launchctl'";
@@ -49,8 +49,16 @@ describe('source guards', () => {
       ...(await read('src/backend/launchd.ts')).matchAll(/launchctl\(\[\s*'([a-z]+)'/g),
     ];
     expect(new Set(subcommands.map(([, sub]) => sub))).toEqual(
-      new Set(['bootstrap', 'bootout', 'kill', 'print']),
+      new Set(['bootstrap', 'bootout', 'print']),
     );
+  });
+
+  test('only the launchd backend can signal a process, and only with SIGTERM', async () => {
+    for (const [file, text] of await sources()) {
+      const signals = /process\.kill|SIGKILL/.test(text);
+      expect({ file, signals }).toEqual({ file, signals: file === 'src/backend/launchd.ts' });
+    }
+    expect(await read('src/backend/launchd.ts')).not.toContain('SIGKILL');
   });
 
   test('no permission-bypass flag and no LaunchAgents path anywhere in src', async () => {

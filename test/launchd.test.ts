@@ -1,7 +1,7 @@
 import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { FakeBackend } from '../src/backend/fake.js';
 import { LaunchdBackend } from '../src/backend/launchd.js';
 import { parseLaunchctlPrint } from '../src/backend/launchctl-print.js';
@@ -174,19 +174,15 @@ describe('FakeBackend', () => {
     expect(started).toEqual([LABEL]);
   });
 
-  test('restart ends the process in order and leaves the job and its plist in place', async () => {
+  test('restart signals that one process and leaves the job and its plist in place', async () => {
     const { runner, calls } = fakeRunner({});
-    const backend = new LaunchdBackend(runner, dir, 501);
+    const kill = vi.fn();
+    const backend = new LaunchdBackend(runner, dir, 501, kill);
     await backend.start(spec());
-    await backend.restart(LABEL);
-    expect(calls.at(-1)).toEqual(['launchctl', ['kill', 'SIGTERM', `gui/501/${LABEL}`]]);
+    const before = calls.length;
+    await backend.restart(4321);
+    expect(kill.mock.calls).toEqual([[4321, 'SIGTERM']]);
+    expect(calls).toHaveLength(before);
     expect(await readdir(dir)).toEqual([`${LABEL}.plist`]);
-  });
-
-  test('restart reports a job that is not loaded', async () => {
-    const { runner } = fakeRunner({ kill: PRINT_NOT_FOUND });
-    await expect(new LaunchdBackend(runner, dir, 501).restart(LABEL)).rejects.toBeInstanceOf(
-      LaunchctlError,
-    );
   });
 });

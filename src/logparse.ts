@@ -11,6 +11,8 @@ export interface LogInfo {
   sessionUrl?: string;
   idleSince?: Date;
   lost?: LostSession;
+  // Any session connected since the server last started.
+  hadSession: boolean;
   // The server itself lost its connection and is still retrying.
   offline: boolean;
   servingCountLast5Min: number;
@@ -57,6 +59,7 @@ interface RunState {
   sessionUrl?: string;
   lastEndedAt?: Date;
   lost?: LostSession;
+  hadSession: boolean;
   offline: boolean;
 }
 
@@ -67,6 +70,7 @@ function runState(lines: string[]): RunState {
   let lastEndedAt: Date | undefined;
   let lost: LostSession | undefined;
   let offline = false;
+  let hadSession = false;
   for (const line of lines) {
     const [, url, id] = CONNECTED.exec(line) ?? [];
     const [, endedAt, endedId] = SESSION_ENDED.exec(line) ?? [];
@@ -74,6 +78,8 @@ function runState(lines: string[]): RunState {
     if (url && id) {
       connected = true;
       offline = false;
+      hadSession = true;
+      // Whoever opened another session moved on: the lost one is not brought back over it.
       lost = undefined;
       open.set(id, url);
     } else if (failedId) {
@@ -89,7 +95,14 @@ function runState(lines: string[]): RunState {
       open.clear();
     } else if (endedId && open.delete(endedId)) lastEndedAt = parseTime(endedAt);
   }
-  return { connected, sessionUrl: [...open.values()].at(-1), lastEndedAt, lost, offline };
+  return {
+    connected,
+    sessionUrl: [...open.values()].at(-1),
+    lastEndedAt,
+    lost,
+    hadSession,
+    offline,
+  };
 }
 
 export function parseLog(text: string, now: Date): LogInfo {
@@ -101,7 +114,7 @@ export function parseLog(text: string, now: Date): LogInfo {
   });
 
   const last = servings.at(-1);
-  const { connected, sessionUrl, lastEndedAt, lost, offline } = runState(
+  const { connected, sessionUrl, lastEndedAt, lost, hadSession, offline } = runState(
     lines.slice((last?.index ?? -1) + 1),
   );
   const windowStart = now.getTime() - WINDOW_MS;
@@ -113,6 +126,7 @@ export function parseLog(text: string, now: Date): LogInfo {
     sessionUrl,
     idleSince: connected && !sessionUrl ? (lastEndedAt ?? last?.line.at) : undefined,
     lost,
+    hadSession,
     offline,
     servingCountLast5Min: servings.filter(
       ({ line }) =>

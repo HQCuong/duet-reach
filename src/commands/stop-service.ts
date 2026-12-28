@@ -1,6 +1,6 @@
 import { managedServices, serviceId } from '../managed-services.js';
 import type { ManagedService } from '../managed-services.js';
-import { clearAttempts } from '../reconnect/attempts.js';
+import { clearRecord } from '../reconnect/record.js';
 import { removeSidecar } from '../sidecar.js';
 import { messageOf } from './context.js';
 import type { Ctx } from './context.js';
@@ -16,7 +16,7 @@ export async function stopService(ctx: Ctx, label: string): Promise<void> {
   // launchd can keep reporting the job as loaded for seconds after bootout returns.
   await waitUntilUnloaded(ctx, label);
   await removeSidecar(ctx.stateDir, label);
-  await clearAttempts(ctx.stateDir, label);
+  await clearRecord(ctx.stateDir, label);
 }
 
 // Cleanup after a failure must never hide that failure: returns the error instead of throwing.

@@ -21,6 +21,7 @@ export class LaunchdBackend implements Backend {
     private readonly runner: Runner,
     private readonly plistDir: string,
     private readonly uid: number,
+    private readonly kill: (pid: number, signal: 'SIGTERM') => void = process.kill.bind(process),
   ) {}
 
   private plistPath(label: string): string {
@@ -47,10 +48,9 @@ export class LaunchdBackend implements Backend {
     await rm(this.plistPath(label), { force: true });
   }
 
-  async restart(label: string): Promise<void> {
-    // SIGTERM, as `bootout` sends: the server closes in order and keeps its sessions to reconnect.
-    const result = await this.launchctl(['kill', 'SIGTERM', `gui/${this.uid}/${label}`]);
-    if (result.code !== 0) throw new LaunchctlError('kill', result.code, result.stderr);
+  async restart(pid: number): Promise<void> {
+    // The signal `bootout` sends too: the server closes in order and keeps its sessions to reconnect.
+    this.kill(pid, 'SIGTERM');
   }
 
   hasChild(pid: number): Promise<boolean | undefined> {
