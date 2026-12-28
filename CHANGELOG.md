@@ -7,6 +7,8 @@ releases may include breaking changes, which are always called out below.
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-28
+
 ### Changed
 
 - Automatic reconnect acts only once the Mac has been awake for more than 5 minutes without a break. Before,
