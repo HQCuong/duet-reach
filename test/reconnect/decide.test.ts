@@ -20,6 +20,7 @@ function facts(log: string, now: string, changes: Partial<Facts> = {}): Facts {
     hasChild: false,
     attempts: [],
     now: date,
+    byHand: false,
     ...changes,
   };
 }
@@ -111,5 +112,33 @@ describe('it does not try for ever', () => {
   test('a session that lasted 30 minutes after a try starts the count again', () => {
     const facts3 = facts(UP + DIED, '02:10:00', tries('01:00:00', '01:10:00', '01:30:00'));
     expect(decide(facts3)).toMatchObject({ action: 'restart', attempts: [] });
+  });
+
+  test('a person need not wait for the rest, and starts the count again', () => {
+    const three = { ...tries('01:50:00', '01:55:00', '01:59:00'), byHand: true };
+    expect(decide(facts(UP + DIED, '02:10:00', three))).toMatchObject({
+      action: 'restart',
+      attempts: [],
+    });
+  });
+
+  test.each<[string, string, string, Partial<Facts>?]>([
+    ['a session that may still run', UP + DIED, '02:10:00', { hasChild: true }],
+    ['child processes that could not be read', UP + DIED, '02:10:00', { hasChild: undefined }],
+    ['a loss of less than 5 minutes ago', UP + DIED, '02:04:00'],
+    [
+      'a server that was just restarted',
+      UP + DIED,
+      '02:10:00',
+      tries('01:50:00', '01:55:00', '02:06:00'),
+    ],
+    [
+      'an offline server',
+      UP + DIED + line('02:09:00', 'Reconnecting · retrying in 15.0s'),
+      '02:10:00',
+    ],
+  ])('but a person does not get past %s', (_, log, now, changes) => {
+    const three = tries('01:50:00', '01:55:00', '01:59:00');
+    expect(verdict(log, now, { ...three, ...changes, byHand: true })).toBe('wait');
   });
 });

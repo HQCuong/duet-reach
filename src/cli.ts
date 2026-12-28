@@ -3,6 +3,7 @@ import { realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { awakeMs } from './backend/awake.js';
 import { LaunchdBackend } from './backend/launchd.js';
 import { parseCli } from './cli-args.js';
 import type { CliArgs } from './cli-args.js';
@@ -233,6 +234,7 @@ export async function realCtx(): Promise<Ctx> {
   return {
     cfg: await loadConfig(),
     backend: new LaunchdBackend(realRunner, plistDir(dir), currentUid()),
+    awakeMs: () => awakeMs(realRunner),
     jobs: new LaunchdBackend(realRunner, jobsDir(dir), currentUid()),
     self: { argv: [process.execPath, fileURLToPath(import.meta.url)], env: ownEnv(process.env) },
     stateDir: dir,

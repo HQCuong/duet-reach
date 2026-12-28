@@ -15,6 +15,8 @@ export interface Facts {
   hasChild: boolean | undefined;
   attempts: Date[];
   now: Date;
+  // Asked for by a person, who need not wait for the rest after too many tries.
+  byHand: boolean;
 }
 
 export interface Decision {
@@ -34,12 +36,13 @@ export function countingAttempts(attempts: Date[], lostAt: Date, now: Date): Dat
 }
 
 // Anything short of certain leaves the server alone: a restart would cut off a working session.
-export function decide({ loaded, info, hasChild, attempts, now }: Facts): Decision {
+export function decide({ loaded, info, hasChild, attempts, now, byHand }: Facts): Decision {
   const { lost } = info;
   if (!loaded || !info.connected || info.sessionUrl || !lost) {
     return { action: 'none', reason: 'no lost session', attempts };
   }
-  const counting = countingAttempts(attempts, lost.at, now);
+  const counted = countingAttempts(attempts, lost.at, now);
+  const counting = byHand && counted.length >= MAX_TRIES ? [] : counted;
   const wait = (reason: string): Decision => ({ action: 'wait', reason, attempts: counting });
   // Written so that an unreadable time or a clock that went back also waits.
   if (!(now.getTime() - lost.at.getTime() >= GONE_AFTER)) return wait('it may still come back');
@@ -48,11 +51,11 @@ export function decide({ loaded, info, hasChild, attempts, now }: Facts): Decisi
   if (counting.length >= MAX_TRIES) {
     return {
       action: 'give-up',
-      reason: `${MAX_TRIES} restarts did not help; turn the repo off and on`,
+      reason: `${MAX_TRIES} restarts did not help`,
       attempts: counting,
     };
   }
-  const last = counting.at(-1);
+  const last = counted.at(-1);
   if (last && now.getTime() - last.getTime() < BETWEEN_TRIES) return wait('it was just restarted');
   return { action: 'restart', reason: 'its session is gone', attempts: counting };
 }

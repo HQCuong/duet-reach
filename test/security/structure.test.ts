@@ -21,6 +21,11 @@ async function sources(): Promise<[string, string][]> {
   return Promise.all(files.map(async (file) => [file, code(await read(file))] as [string, string]));
 }
 
+const OTHER_PROGRAMS: Record<string, [name: string, path: string]> = {
+  'src/backend/processes.ts': ['PS', '/bin/ps'],
+  'src/backend/awake.ts': ['SYSCTL', '/usr/sbin/sysctl'],
+};
+
 describe('source guards', () => {
   test('only the runner may start processes, and never through a shell', async () => {
     for (const [file, text] of await sources()) {
@@ -37,14 +42,16 @@ describe('source guards', () => {
     for (const name of imported) expect(name).not.toMatch(/^(exec|execSync|spawn|spawnSync|fork)$/);
   });
 
-  test('only launchctl and /bin/ps are run, launchctl with bootstrap, bootout or print', async () => {
+  test('only launchctl, ps and sysctl are run, launchctl with bootstrap, bootout or print', async () => {
     for (const [file, text] of await sources()) {
       for (const [, program] of text.matchAll(/\.run\(\s*([^,)]+)/g)) {
-        const allowed = file === 'src/backend/processes.ts' ? 'PS' : "'launchctl'";
+        const allowed = OTHER_PROGRAMS[file]?.[0] ?? "'launchctl'";
         expect({ file, program }).toEqual({ file, program: allowed });
       }
     }
-    expect(await read('src/backend/processes.ts')).toContain("const PS = '/bin/ps';");
+    for (const [file, [name, path]] of Object.entries(OTHER_PROGRAMS)) {
+      expect(await read(file)).toContain(`const ${name} = '${path}';`);
+    }
     const subcommands = [
       ...(await read('src/backend/launchd.ts')).matchAll(/launchctl\(\[\s*'([a-z]+)'/g),
     ];

@@ -101,12 +101,12 @@ describe('reconnect', () => {
     expect((await check()).data).toMatchObject({ sessions: [{ outcome: 'other-session' }] });
   });
 
-  test('gives up after 3 tries, says so in status, and off starts afresh', async () => {
+  test('the background check gives up after 3 tries, and off starts afresh', async () => {
     await appendFile(log(), died(10));
-    await writeRecord(f.stateDir, f.appLabel, {
-      attempts: [minutes(30), minutes(25), minutes(20)],
-    });
-    expect((await check()).text).toContain('3 restarts did not help');
+    const attempts = [minutes(30), minutes(25), minutes(20)];
+    await writeRecord(f.stateDir, f.appLabel, { attempts });
+    const r = await check({ quiet: true });
+    expect(r).toMatchObject({ text: '', data: { sessions: [{ outcome: 'gave-up' }] } });
     expect(restarts()).toEqual([]);
     const status = await runStatus(f.ctx(), {});
     expect(status.text).toContain('(session lost; 3 restarts did not bring it back)');
@@ -115,6 +115,20 @@ describe('reconnect', () => {
     });
     await runOff(f.ctx(), { id: 'app' });
     expect(await readRecord(f.stateDir, f.appLabel)).toEqual({ attempts: [] });
+  });
+
+  test('a run by hand after 3 failed tries restarts it, and lets the background try again', async () => {
+    await appendFile(log(), died(10));
+    await writeRecord(f.stateDir, f.appLabel, {
+      attempts: [minutes(30), minutes(25), minutes(20)],
+    });
+    f.fake.child = undefined;
+    expect((await check()).data).toMatchObject({ sessions: [{ outcome: 'waiting' }] });
+    expect(restarts()).toEqual([]);
+    f.fake.child = false;
+    expect((await check()).data).toMatchObject({ sessions: [{ outcome: 'back' }] });
+    expect(restarts()).toEqual([`restart:${f.appLabel}`]);
+    expect((await readRecord(f.stateDir, f.appLabel)).attempts).toEqual([NOW]);
   });
 
   test('counts a try even when the restart fails, and checks the other repos', async () => {
@@ -191,7 +205,7 @@ describe('reconnect', () => {
     });
     const outcomes = [];
     for (const later of [0, 2, 5, 10, 15]) {
-      const { data } = await runReconnect(at(later), CHECK);
+      const { data } = await runReconnect(at(later), { ...CHECK, quiet: true });
       outcomes.push((data as { sessions: { outcome: string }[] }).sessions[0]?.outcome);
     }
     expect(outcomes).toEqual(['not-yet', 'waiting', 'not-yet', 'not-yet', 'gave-up']);
@@ -257,6 +271,60 @@ describe('reconnect', () => {
 
   test('refuses on another platform', async () => {
     expect((await runReconnect(f.ctx({}, 'linux'), CHECK)).ok).toBe(false);
+  });
+});
+
+describe('while the Mac is hardly awake', () => {
+  const MINUTE = 60_000;
+  const awakeFor = (...answers: (number | undefined)[]) => ({
+    ...f.ctx({ waitSeconds: 0.3 }),
+    awakeMs: async () => (answers.length > 1 ? answers.shift() : answers[0]),
+  });
+  const background = { ...CHECK, quiet: true };
+  beforeEach(() => appendFile(log(), died(60)));
+
+  test.each([0, 3000, 5 * MINUTE, undefined])(
+    'awake for %s ms: the background check does nothing and uses up no try',
+    async (awake) => {
+      const r = await runReconnect(awakeFor(awake), background);
+      expect(r).toMatchObject({ ok: true, text: '', data: { sessions: [] } });
+      expect(f.fake.calls).toEqual([]);
+      expect(await readRecord(f.stateDir, f.appLabel)).toEqual({ attempts: [] });
+    },
+  );
+
+  test('a night of short wakes leaves all tries for the morning', async () => {
+    for (let wake = 0; wake < 40; wake += 1) await runReconnect(awakeFor(3000), background);
+    expect(restarts()).toEqual([]);
+    const morning = await runReconnect(awakeFor(5 * MINUTE + 1), background);
+    expect(morning.data).toMatchObject({ sessions: [{ outcome: 'back' }] });
+  });
+
+  test.each([1000, undefined])(
+    'a sleep in the middle of the check stops it before the restart (then %s)',
+    async (after) => {
+      const attempts = [minutes(400)];
+      await writeRecord(f.stateDir, f.appLabel, { attempts });
+      const r = await runReconnect(awakeFor(10 * MINUTE, after), background);
+      expect(r.data).toMatchObject({ sessions: [{ outcome: 'waiting' }] });
+      expect(restarts()).toEqual([]);
+      expect(await readRecord(f.stateDir, f.appLabel)).toEqual({ attempts });
+    },
+  );
+
+  test('a run by hand does not ask', async () => {
+    expect((await runReconnect(awakeFor(undefined), CHECK)).data).toMatchObject({
+      sessions: [{ outcome: 'back' }],
+    });
+  });
+
+  test('a Mac that cannot tell is not promised automatic reconnect', async () => {
+    const r = await runReconnect(awakeFor(undefined), { ...CHECK, enable: true });
+    expect(r.ok).toBe(false);
+    expect(f.jobs.services.size).toBe(0);
+    await runReconnect(awakeFor(1), { ...CHECK, enable: true });
+    expect((await runDoctor(awakeFor(undefined), {})).text).toContain('warn  reconnect: This Mac');
+    expect((await runDoctor(awakeFor(1), {})).text).toContain('Automatic reconnect is on.');
   });
 });
 

@@ -7,6 +7,13 @@ releases may include breaking changes, which are always called out below.
 
 ## [Unreleased]
 
+### Changed
+
+- Automatic reconnect acts only once the Mac has been awake for more than 5 minutes without a break. Before,
+  the short wakes of a sleeping Mac could use up its 3 tries, and the session was still lost in the morning.
+- `duet-reach reconnect` run by hand no longer waits for the 6-hour rest after 3 tries. A session that may
+  still run is never touched, as before.
+
 ## [0.7.0] - 2026-12-28
 
 ### Added

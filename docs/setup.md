@@ -89,7 +89,7 @@ A session can drop while the Mac sleeps. To have duet-reach bring it back, turn 
 duet-reach reconnect --enable     # --disable turns it off
 ```
 
-It checks every 5 minutes while the Mac is awake and never touches a session that runs. See
+It checks every 5 minutes, once the Mac has been awake for 5 minutes, and never touches a session that runs. See
 [what it does exactly](./commands.md#what-happens-behind-a-command).
 
 ## Update

@@ -72,6 +72,7 @@ export async function createFixture(): Promise<Fixture> {
         cfg,
         backend: fake,
         jobs,
+        awakeMs: async () => 60 * 60 * 1000,
         self: { argv: [claudePath, claudePath], env: { HOME: tmp } },
         stateDir: f.stateDir,
         now: () => NOW,

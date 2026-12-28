@@ -110,10 +110,12 @@ server may be crash-looping.
   process is told to stop and launchd starts it again, so the repo is never turned off, and the same session came
   back each time we restarted one by hand. It acts only when the log says the session's process died at
   least 5 minutes ago, none connected since, the server is online, and it has no child process, checked
-  again right before. In any doubt it does nothing. It also does nothing once you have opened another session in the repo. After 3 restarts that didn't last it stops trying for
-  6 hours, and `status` says so.
-- **Automatic reconnect:** `reconnect --enable` has launchd do that check every 5 minutes while the Mac is
-  awake, so a lost session is back within about 10 minutes of the Mac waking. It is off until you turn it on, covers every
+  again right before. In any doubt it does nothing. It also does nothing once you have opened another session in the repo. After 3 restarts that didn't last, the background check rests for 6 hours, and `status` says so. Running
+  `reconnect` yourself doesn't wait for that rest; everything else is checked all the same.
+- **Automatic reconnect:** `reconnect --enable` has launchd do that check every 5 minutes. It acts only once
+  the Mac has been awake for more than 5 minutes without a break, so it doesn't use up its tries in the
+  short wakes of a sleeping Mac. A session lost in the night is back about 5 to 10 minutes after you open
+  the Mac. If the Mac can't say how long it has been awake, `--enable` refuses and `doctor` warns. It is off until you turn it on, covers every
   repo that is on, the entry-point session included, and never starts one that is off. After a reboot it
   starts again with the first `on`. What it did is in `~/.local/state/duet-reach/logs/reconnect.log`.
 - **Start timeout:** if the server does not connect within 45 s, `on` stops it, removes it and

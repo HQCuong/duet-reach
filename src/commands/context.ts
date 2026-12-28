@@ -11,6 +11,8 @@ export interface Ctx {
   backend: Backend;
   // duet-reach's own background job, kept apart from the repos.
   jobs: Backend;
+  // How long the Mac has been awake without a break; undefined when it cannot be told.
+  awakeMs: () => Promise<number | undefined>;
   // How launchd can run this same program again.
   self: { argv: string[]; env: Record<string, string> };
   stateDir: string;

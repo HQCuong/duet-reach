@@ -22,6 +22,14 @@ export interface Row {
   sessionUrl?: string;
 }
 
+// Longer than the short wakes of a sleeping Mac, in which a restart would be cut off again.
+const AWAKE_MS = 5 * 60 * 1000;
+
+// A person who runs the command is proof enough that the Mac is awake.
+export async function awakeEnough(ctx: Ctx, byHand: boolean): Promise<boolean> {
+  return byHand || ((await ctx.awakeMs()) ?? 0) > AWAKE_MS;
+}
+
 interface Look {
   at: Date;
   decision: Decision;
@@ -35,7 +43,7 @@ async function forgetLoss(ctx: Ctx, label: string): Promise<void> {
   await writeRecord(ctx.stateDir, label, { attempts });
 }
 
-async function look(ctx: Ctx, label: string): Promise<Look> {
+async function look(ctx: Ctx, label: string, byHand: boolean): Promise<Look> {
   const at = ctx.now();
   const { loaded, pid } = await ctx.backend.status(label);
   const record = await readRecord(ctx.stateDir, label);
@@ -52,20 +60,30 @@ async function look(ctx: Ctx, label: string): Promise<Look> {
     hasChild,
     attempts: record.attempts,
     now: ctx.now(),
+    byHand,
   });
   return { at, decision, pid, lost: info.lost };
 }
 
-async function restart(ctx: Ctx, label: string, id: string, seen: Look): Promise<Row> {
+async function restart(
+  ctx: Ctx,
+  label: string,
+  id: string,
+  seen: Look,
+  byHand: boolean,
+): Promise<Row> {
   const { at, decision, pid, lost } = seen;
   if (pid === undefined || !lost) return { id, outcome: 'waiting', detail: 'it just changed' };
   const log = logPath(ctx.stateDir, label);
   const from = await logSize(log);
+  const before = await readRecord(ctx.stateDir, label);
   // Saved first, so a restart that goes wrong still counts as a try.
   await writeRecord(ctx.stateDir, label, { attempts: [...decision.attempts, ctx.now()], lost });
-  if (Math.abs(ctx.now().getTime() - at.getTime()) > MAX_LOOK_AGE_MS) {
-    await writeRecord(ctx.stateDir, label, { attempts: decision.attempts, lost });
-    return { id, outcome: 'waiting', detail: 'the check took too long to rely on' };
+  // Asked last: a sleep during the check, however short, starts the time awake again.
+  const awake = await awakeEnough(ctx, byHand);
+  if (!awake || Math.abs(ctx.now().getTime() - at.getTime()) > MAX_LOOK_AGE_MS) {
+    await writeRecord(ctx.stateDir, label, before);
+    return { id, outcome: 'waiting', detail: 'the check was interrupted' };
   }
   await ctx.backend.restart(pid);
   // The old server may still log a line or two: only a session of the new one counts.
@@ -91,20 +109,24 @@ async function restart(ctx: Ctx, label: string, id: string, seen: Look): Promise
 }
 
 // undefined when the repo has no lost session.
-export async function checkService(ctx: Ctx, service: ManagedService): Promise<Row | undefined> {
+export async function checkService(
+  ctx: Ctx,
+  service: ManagedService,
+  byHand: boolean,
+): Promise<Row | undefined> {
   const { label } = service;
   const id = serviceId(service);
   try {
-    const { action, reason } = (await look(ctx, label)).decision;
+    const { action, reason } = (await look(ctx, label, byHand)).decision;
     if (action === 'none') return undefined;
     if (action === 'wait') return { id, outcome: 'waiting', detail: reason };
     if (action === 'give-up') return { id, outcome: 'gave-up', detail: reason };
     // Looked at again at the last moment: a session may have come back since.
-    const seen = await look(ctx, label);
+    const seen = await look(ctx, label, byHand);
     if (seen.decision.action !== 'restart') {
       return { id, outcome: 'waiting', detail: seen.decision.reason };
     }
-    return await restart(ctx, label, id, seen);
+    return await restart(ctx, label, id, seen, byHand);
   } catch (error) {
     return { id, outcome: 'failed', detail: messageOf(error) };
   }
