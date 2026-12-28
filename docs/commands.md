@@ -110,7 +110,7 @@ server may be crash-looping.
   process is told to stop and launchd starts it again, so the repo is never turned off, and the same session came
   back each time we restarted one by hand. It acts only when the log says the session's process died at
   least 5 minutes ago, none connected since, the server is online, and it has no child process, checked
-  again right before. In any doubt it does nothing, nor when you opened another session in the repo since. After 3 restarts that didn't last it stops trying for
+  again right before. In any doubt it does nothing. It also does nothing once you have opened another session in the repo. After 3 restarts that didn't last it stops trying for
   6 hours, and `status` says so.
 - **Automatic reconnect:** `reconnect --enable` has launchd do that check every 5 minutes while the Mac is
   awake, so a lost session is back within about 10 minutes of the Mac waking. It is off until you turn it on, covers every

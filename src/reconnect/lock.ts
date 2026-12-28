@@ -1,5 +1,6 @@
 import { mkdir, rmdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
+import { whileInterruptible } from '../commands/interrupt.js';
 import { ensurePrivateDir } from '../private-fs.js';
 import { reconnectDir } from '../state-layout.js';
 
@@ -31,10 +32,13 @@ export async function withReconnectLock<T>(
     mine = await take(path);
     if (mine === undefined) return undefined;
   }
-  try {
-    return await work();
-  } finally {
+  const release = async () => {
     const now = await stat(path).catch(() => undefined);
     if (now?.ino === mine) await rmdir(path).catch(() => undefined);
+  };
+  try {
+    return await whileInterruptible(work, release);
+  } finally {
+    await release();
   }
 }

@@ -29,6 +29,12 @@ interface Look {
   lost?: LostSession;
 }
 
+// A session connected, so the saved loss is over. The tries still count until one lasts.
+async function forgetLoss(ctx: Ctx, label: string): Promise<void> {
+  const { attempts } = await readRecord(ctx.stateDir, label);
+  await writeRecord(ctx.stateDir, label, { attempts });
+}
+
 async function look(ctx: Ctx, label: string): Promise<Look> {
   const at = ctx.now();
   const { loaded, pid } = await ctx.backend.status(label);
@@ -39,6 +45,7 @@ async function look(ctx: Ctx, label: string): Promise<Look> {
   const hasChild = first.lost && pid !== undefined ? await ctx.backend.hasChild(pid) : undefined;
   // The log is read last: a session that came back while the processes were listed shows there.
   const info = first.lost ? await readInfo() : first;
+  if (record.lost && info.hadSession) await forgetLoss(ctx, label);
   const decision = decide({
     loaded,
     info,
@@ -77,6 +84,7 @@ async function restart(ctx: Ctx, label: string, id: string, seen: Look): Promise
       detail: 'asked to restart, no session yet; the repo stays on',
     };
   }
+  await forgetLoss(ctx, label);
   return sessionUrl.endsWith(`_${lost.id}`)
     ? { id, outcome: 'back', detail: 'the same session is back', sessionUrl }
     : { id, outcome: 'other-session', detail: 'restarted with another session', sessionUrl };

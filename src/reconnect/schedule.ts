@@ -17,40 +17,34 @@ export type ScheduleState = 'off' | 'on' | 'not-running' | 'broken';
 
 const programFile = (ctx: Ctx) => join(reconnectDir(ctx.stateDir), 'program.json');
 
-function spec(ctx: Ctx): ServiceSpec {
+function spec(ctx: Ctx, program: string[]): ServiceSpec {
   return {
     label: LABEL,
     cwd: ctx.stateDir,
-    argv: [...ctx.self.argv, 'reconnect', '--quiet'],
+    argv: [...program, 'reconnect', '--quiet'],
     env: ctx.self.env,
     logPath: reconnectLogPath(ctx.stateDir),
     everySeconds: EVERY_SECONDS,
   };
 }
 
-async function programExists(ctx: Ctx): Promise<boolean> {
-  const text = await readSmallFile(programFile(ctx), 64 * 1024);
-  let files: unknown;
+// The program the job was set up with, if all of it is still there.
+async function savedProgram(ctx: Ctx): Promise<string[] | undefined> {
   try {
-    files = JSON.parse(text ?? '');
+    const text = (await readSmallFile(programFile(ctx), 64 * 1024)) ?? '';
+    const files: unknown = JSON.parse(text);
+    if (!Array.isArray(files) || files.length === 0) return undefined;
+    const program = files.map(String);
+    await Promise.all(program.map((file) => stat(file)));
+    return program;
   } catch {
-    return false;
+    return undefined;
   }
-  if (!Array.isArray(files) || files.length === 0) return false;
-  const found = await Promise.all(
-    files.map((file) =>
-      stat(String(file)).then(
-        () => true,
-        () => false,
-      ),
-    ),
-  );
-  return found.every(Boolean);
 }
 
 export async function scheduleState(ctx: Ctx): Promise<ScheduleState> {
   if (!(await ctx.jobs.listManaged()).includes(LABEL)) return 'off';
-  if (!(await programExists(ctx))) return 'broken';
+  if (!(await savedProgram(ctx))) return 'broken';
   return (await ctx.jobs.status(LABEL)).loaded ? 'on' : 'not-running';
 }
 
@@ -62,7 +56,7 @@ export async function enableSchedule(ctx: Ctx): Promise<void> {
     await waitUntilUnloaded(ctx, LABEL, ctx.jobs);
   }
   await writePrivateFile(programFile(ctx), JSON.stringify(ctx.self.argv));
-  await ctx.jobs.start(spec(ctx));
+  await ctx.jobs.start(spec(ctx, ctx.self.argv));
 }
 
 export async function disableSchedule(ctx: Ctx): Promise<void> {
@@ -74,5 +68,7 @@ export async function disableSchedule(ctx: Ctx): Promise<void> {
 // program it was set up with, unless that is gone.
 export async function resumeSchedule(ctx: Ctx): Promise<void> {
   const state = await scheduleState(ctx);
-  if (state === 'not-running' || state === 'broken') await enableSchedule(ctx);
+  const program = await savedProgram(ctx);
+  if (state === 'not-running' && program) await ctx.jobs.start(spec(ctx, program));
+  else if (state === 'not-running' || state === 'broken') await enableSchedule(ctx);
 }

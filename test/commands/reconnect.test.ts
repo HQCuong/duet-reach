@@ -200,6 +200,34 @@ describe('reconnect', () => {
     expect((await runReconnect(at(20), CHECK)).data).toEqual({ sessions: [] });
   });
 
+  test('a loss that is over is not remembered when the server later restarts by itself', async () => {
+    await appendFile(log(), died(10));
+    await check();
+    expect(await readRecord(f.stateDir, f.appLabel)).toEqual({ attempts: [NOW] });
+    await appendFile(log(), `${servingLine(NOW)}[${NOW.toISOString()}] Ready\n`);
+    expect((await runStatus(f.ctx(), {})).text).toContain('(idle)');
+    expect((await check()).data).toEqual({ sessions: [] });
+  });
+
+  test('nor when its session came only after the run had ended', async () => {
+    const lost = { id: '01XYZ', at: minutes(10) };
+    await writeRecord(f.stateDir, f.appLabel, { attempts: [minutes(6)], lost });
+    await check();
+    expect(await readRecord(f.stateDir, f.appLabel)).toEqual({ attempts: [minutes(6)] });
+  });
+
+  test('an interrupted run gives its lock back', async () => {
+    await appendFile(log(), died(10));
+    const exit = vi.spyOn(process, 'exit').mockImplementation((() => undefined) as never);
+    const lock = join(f.stateDir, 'reconnect/lock');
+    f.fake.onRestart = () => void process.emit('SIGINT');
+    const run = runReconnect(f.ctx({ waitSeconds: 1 }), CHECK);
+    await vi.waitFor(() => expect(exit).toHaveBeenCalledWith(130));
+    await expect(stat(lock)).rejects.toThrow();
+    await run;
+    exit.mockRestore();
+  });
+
   test('does not bring a session back over one that was opened after it', async () => {
     const other = CONNECTED.replace('01XYZ', '01NEW');
     const ended = `[${minutes(8).toISOString()}] Session completed (1m) cse_01NEW\n`;
@@ -271,6 +299,18 @@ describe('the background check', () => {
     f.jobs.markStale('dev.duetreach.reconnect');
     expect((await runDoctor(f.ctx(), {})).text).toContain('warn  reconnect: ');
     await runOn(f.ctx(), { id: 'app' });
+    expect((await f.jobs.status('dev.duetreach.reconnect')).loaded).toBe(true);
+  });
+
+  test('keeps the program it was set up with when it comes back', async () => {
+    const own = join(f.tmp, 'own-node');
+    await writeFile(own, '');
+    const ctx = f.ctx();
+    ctx.self = { ...ctx.self, argv: [own, f.claudePath] };
+    await runReconnect(ctx, { ...CHECK, enable: true });
+    f.jobs.markStale('dev.duetreach.reconnect');
+    await runOn(f.ctx(), { id: 'app' });
+    expect(job()?.argv[0]).toBe(own);
     expect((await f.jobs.status('dev.duetreach.reconnect')).loaded).toBe(true);
   });
 
