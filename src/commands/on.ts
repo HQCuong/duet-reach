@@ -16,6 +16,7 @@ import { findRepo } from './find-repo.js';
 import { findTarget } from './find-target.js';
 import type { Target } from './find-target.js';
 import { whileInterruptible } from './interrupt.js';
+import { withSchedule } from './reconnect.js';
 import { checkReplace, withReplaced } from './replace.js';
 import { formatStatusRow, statusRow } from './status-row.js';
 import { stopQuietly } from './stop-service.js';
@@ -122,7 +123,7 @@ async function swap(ctx: Ctx, old: Target, run: Launch): Promise<Result> {
   return withReplaced(result, old.id);
 }
 
-export async function runOn(ctx: Ctx, args: OnArgs): Promise<Result> {
+async function turnOn(ctx: Ctx, args: OnArgs): Promise<Result> {
   const repo = await findRepo(ctx, args.id);
   await assertInsideRoots(repo.path, ctx.cfg.roots);
   const platform = checkPlatform(ctx.platform);
@@ -145,4 +146,8 @@ export async function runOn(ctx: Ctx, args: OnArgs): Promise<Result> {
   if (failedChecks.length > 0) return refused(failedChecks);
   const run = { id: repo.id, spec, warnings: warningsOf(checks) };
   return old ? swap(ctx, old, run) : launch(ctx, run);
+}
+
+export async function runOn(ctx: Ctx, args: OnArgs): Promise<Result> {
+  return withSchedule(ctx, await turnOn(ctx, args));
 }

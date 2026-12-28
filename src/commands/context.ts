@@ -9,6 +9,10 @@ export interface UnloadWait {
 export interface Ctx {
   cfg: Config;
   backend: Backend;
+  // duet-reach's own background job, kept apart from the repos.
+  jobs: Backend;
+  // How launchd can run this same program again.
+  self: { argv: string[]; env: Record<string, string> };
   stateDir: string;
   now: () => Date;
   claudeJsonPath: string;

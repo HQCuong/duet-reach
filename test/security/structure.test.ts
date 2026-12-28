@@ -37,17 +37,19 @@ describe('source guards', () => {
     for (const name of imported) expect(name).not.toMatch(/^(exec|execSync|spawn|spawnSync|fork)$/);
   });
 
-  test('launchctl is the only program run, with bootstrap, bootout or print', async () => {
+  test('only launchctl and /bin/ps are run, launchctl with bootstrap, bootout, kill or print', async () => {
     for (const [file, text] of await sources()) {
-      for (const [, program] of text.matchAll(/\.run\(\s*'([^']+)'/g)) {
-        expect({ file, program }).toEqual({ file, program: 'launchctl' });
+      for (const [, program] of text.matchAll(/\.run\(\s*([^,)]+)/g)) {
+        const allowed = file === 'src/backend/processes.ts' ? 'PS' : "'launchctl'";
+        expect({ file, program }).toEqual({ file, program: allowed });
       }
     }
+    expect(await read('src/backend/processes.ts')).toContain("const PS = '/bin/ps';");
     const subcommands = [
       ...(await read('src/backend/launchd.ts')).matchAll(/launchctl\(\[\s*'([a-z]+)'/g),
     ];
     expect(new Set(subcommands.map(([, sub]) => sub))).toEqual(
-      new Set(['bootstrap', 'bootout', 'print']),
+      new Set(['bootstrap', 'bootout', 'kill', 'print']),
     );
   });
 

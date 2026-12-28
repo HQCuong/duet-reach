@@ -24,7 +24,15 @@ describe('doctor', () => {
     const r = await runDoctor(f.ctx(), {});
     expect(r.ok).toBe(true);
     const names = (r.data as { checks: { name: string }[] }).checks.map((c) => c.name);
-    expect(names).toEqual(['config', 'roots', 'claude', 'platform', 'ask-rule', 'trust-all']);
+    expect(names).toEqual([
+      'config',
+      'roots',
+      'claude',
+      'platform',
+      'ask-rule',
+      'reconnect',
+      'trust-all',
+    ]);
     expect(f.fake.calls.filter((c) => c.startsWith('start:'))).toHaveLength(0);
   });
 

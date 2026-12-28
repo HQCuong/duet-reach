@@ -1,6 +1,8 @@
 import { readLog } from '../logfile.js';
 import { classify, parseLog } from '../logparse.js';
 import type { ServerState } from '../logparse.js';
+import { readAttempts } from '../reconnect/attempts.js';
+import { MAX_TRIES, countingAttempts } from '../reconnect/decide.js';
 import { logPath } from '../state-layout.js';
 import type { Ctx } from './context.js';
 
@@ -15,6 +17,9 @@ export interface StatusRow {
   environmentId?: string;
   sessionUrl?: string;
   idleSince?: string;
+  // Its process died and it did not come back.
+  lostSince?: string;
+  reconnectGaveUp?: true;
 }
 
 export async function statusRow(ctx: Ctx, label: string, id: string): Promise<StatusRow> {
@@ -22,6 +27,9 @@ export async function statusRow(ctx: Ctx, label: string, id: string): Promise<St
   const log = logPath(ctx.stateDir, label);
   const info = parseLog(await readLog(log), ctx.now());
   const state = classify(status.loaded, info);
+  const lost = state === 'on' && !info.sessionUrl ? info.lost : undefined;
+  const attempts = lost ? await readAttempts(ctx.stateDir, label) : [];
+  const gaveUp = lost && countingAttempts(attempts, lost.at, ctx.now()).length >= MAX_TRIES;
   return {
     id,
     state,
@@ -33,11 +41,20 @@ export async function statusRow(ctx: Ctx, label: string, id: string): Promise<St
     environmentId: info.environmentId,
     sessionUrl: info.sessionUrl,
     idleSince: state === 'on' ? info.idleSince?.toISOString() : undefined,
+    lostSince: lost?.at.toISOString(),
+    reconnectGaveUp: gaveUp ? true : undefined,
   };
+}
+
+function idleText({ lostSince, reconnectGaveUp }: StatusRow): string {
+  if (!lostSince) return '(idle)';
+  return reconnectGaveUp
+    ? `(session lost; ${MAX_TRIES} restarts did not bring it back)`
+    : '(session lost)';
 }
 
 export function formatStatusRow(row: StatusRow): string {
   const pid = row.pid === undefined ? '' : `  pid ${row.pid}`;
-  const session = row.sessionUrl ?? (row.state === 'on' ? '(idle)' : '');
+  const session = row.sessionUrl ?? (row.state === 'on' ? idleText(row) : '');
   return `${row.id}  ${row.state}${pid}${session && `  ${session}`}`;
 }

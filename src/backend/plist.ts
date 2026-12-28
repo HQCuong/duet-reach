@@ -44,10 +44,9 @@ export function renderPlist(spec: ServiceSpec, throttle = 30): string {
     ...dict(spec.env),
     key('RunAtLoad'),
     '<true/>',
-    key('KeepAlive'),
-    '<true/>',
-    key('ThrottleInterval'),
-    `<integer>${throttle}</integer>`,
+    ...(spec.everySeconds === undefined
+      ? [key('KeepAlive'), '<true/>', key('ThrottleInterval'), `<integer>${throttle}</integer>`]
+      : [key('StartInterval'), `<integer>${spec.everySeconds}</integer>`]),
     key('StandardOutPath'),
     str(spec.logPath),
     key('StandardErrorPath'),

@@ -8,6 +8,9 @@ export class FakeBackend implements Backend {
   private lingerCalls = 0;
   onStart?: (spec: ServiceSpec) => void;
   onStop?: (label: string) => void;
+  onRestart?: (label: string) => void;
+  // A running session, unless a test says otherwise.
+  child: boolean | undefined = true;
 
   async start(spec: ServiceSpec): Promise<void> {
     this.calls.push(`start:${spec.label}`);
@@ -22,6 +25,16 @@ export class FakeBackend implements Backend {
     this.services.delete(label);
     this.stale.delete(label);
     if (this.lingerCalls > 0) this.lingering.set(label, this.lingerCalls);
+  }
+
+  async restart(label: string): Promise<void> {
+    this.calls.push(`restart:${label}`);
+    this.onRestart?.(label);
+  }
+
+  async hasChild(pid: number): Promise<boolean | undefined> {
+    this.calls.push(`hasChild:${pid}`);
+    return this.child;
   }
 
   async status(label: string): Promise<ServiceStatus> {

@@ -173,4 +173,20 @@ describe('FakeBackend', () => {
     ]);
     expect(started).toEqual([LABEL]);
   });
+
+  test('restart ends the process in order and leaves the job and its plist in place', async () => {
+    const { runner, calls } = fakeRunner({});
+    const backend = new LaunchdBackend(runner, dir, 501);
+    await backend.start(spec());
+    await backend.restart(LABEL);
+    expect(calls.at(-1)).toEqual(['launchctl', ['kill', 'SIGTERM', `gui/501/${LABEL}`]]);
+    expect(await readdir(dir)).toEqual([`${LABEL}.plist`]);
+  });
+
+  test('restart reports a job that is not loaded', async () => {
+    const { runner } = fakeRunner({ kill: PRINT_NOT_FOUND });
+    await expect(new LaunchdBackend(runner, dir, 501).restart(LABEL)).rejects.toBeInstanceOf(
+      LaunchctlError,
+    );
+  });
 });

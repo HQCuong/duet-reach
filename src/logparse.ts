@@ -1,9 +1,18 @@
+// A session whose process died, with none connected since.
+export interface LostSession {
+  id: string;
+  at: Date;
+}
+
 export interface LogInfo {
   lastServingAt?: Date;
   connected: boolean;
   environmentId?: string;
   sessionUrl?: string;
   idleSince?: Date;
+  lost?: LostSession;
+  // The server itself lost its connection and is still retrying.
+  offline: boolean;
   servingCountLast5Min: number;
 }
 
@@ -17,6 +26,9 @@ const ENVIRONMENT_ID = /Environment ID: (env_\S+)/;
 const READY = /^\[[^\]]+\] Ready\b/;
 const SHUTTING_DOWN = /^\[[^\]]+\] Shutting down/;
 const SESSION_ENDED = /^\[([^\]]+)\] Session (?:disconnected|completed)\b.*\b(?:session|cse)_(\w+)/;
+const SESSION_FAILED = /^\[([^\]]+)\] Session failed (?:session|cse)_(\w+)/;
+const RECONNECTING = /^\[[^\]]+\] Reconnecting\b/;
+const RECONNECTED = /^\[[^\]]+\] Reconnected\b/;
 const CONNECTED = /^\[[^\]]+\] Connected · (https:\/\/claude\.ai\/code\/session_([^\s?]+))/;
 
 interface ServingLine {
@@ -44,6 +56,8 @@ interface RunState {
   connected: boolean;
   sessionUrl?: string;
   lastEndedAt?: Date;
+  lost?: LostSession;
+  offline: boolean;
 }
 
 // An idle server (every session ended, still serving) stays connected, just with no session.
@@ -51,19 +65,31 @@ function runState(lines: string[]): RunState {
   const open = new Map<string, string>();
   let connected = false;
   let lastEndedAt: Date | undefined;
+  let lost: LostSession | undefined;
+  let offline = false;
   for (const line of lines) {
     const [, url, id] = CONNECTED.exec(line) ?? [];
     const [, endedAt, endedId] = SESSION_ENDED.exec(line) ?? [];
+    const [, failedAt, failedId] = SESSION_FAILED.exec(line) ?? [];
     if (url && id) {
       connected = true;
+      offline = false;
+      lost = undefined;
       open.set(id, url);
-    } else if (READY.test(line)) connected = true;
+    } else if (failedId) {
+      open.delete(failedId);
+      const time = parseTime(failedAt);
+      lastEndedAt = time ?? lastEndedAt;
+      lost = time && { id: failedId, at: time };
+    } else if (RECONNECTING.test(line)) offline = true;
+    else if (RECONNECTED.test(line)) offline = false;
+    else if (READY.test(line)) connected = true;
     else if (SHUTTING_DOWN.test(line)) {
       connected = false;
       open.clear();
     } else if (endedId && open.delete(endedId)) lastEndedAt = parseTime(endedAt);
   }
-  return { connected, sessionUrl: [...open.values()].at(-1), lastEndedAt };
+  return { connected, sessionUrl: [...open.values()].at(-1), lastEndedAt, lost, offline };
 }
 
 export function parseLog(text: string, now: Date): LogInfo {
@@ -75,7 +101,9 @@ export function parseLog(text: string, now: Date): LogInfo {
   });
 
   const last = servings.at(-1);
-  const { connected, sessionUrl, lastEndedAt } = runState(lines.slice((last?.index ?? -1) + 1));
+  const { connected, sessionUrl, lastEndedAt, lost, offline } = runState(
+    lines.slice((last?.index ?? -1) + 1),
+  );
   const windowStart = now.getTime() - WINDOW_MS;
 
   return {
@@ -84,6 +112,8 @@ export function parseLog(text: string, now: Date): LogInfo {
     environmentId: last?.line.environmentId,
     sessionUrl,
     idleSince: connected && !sessionUrl ? (lastEndedAt ?? last?.line.at) : undefined,
+    lost,
+    offline,
     servingCountLast5Min: servings.filter(
       ({ line }) =>
         line.at !== undefined &&

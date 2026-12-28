@@ -135,7 +135,7 @@ describe('cli', () => {
         'For any task that needs code from my repos (reading or changing it), don\'t guess: ask "duet-entry" to run `duet-reach on <GitHub link or repo name> --json`, then send the task to the sessionUrl it returns.',
         'For files or tools on my Mac, ask "duet-entry" to do the job. Ask me before anything that installs, upgrades, deletes or restarts a tool.',
         'If the cap is reached, tell me which idle repo it suggests turning off (or that none is idle), and run its suggestion only after my OK.',
-        'If duet-entry is not connected, first message that same session to wake it and wait about a minute. If it does not wake, message it to ignore the task. Then, or if the command fails otherwise, tell me why in one line and use a cloud session, but only for repo work: for files or tools, stop.',
+        'If duet-entry is not connected, its session may have dropped: a message cannot reach it. Tell me to run `duet-reach reconnect` in a terminal on my Mac, and wait for my reply. If that does not help, I say to go on without it, or the command fails otherwise, tell me why in one line and use a cloud session, but only for repo work: for files or tools, stop.',
         'When I confirm the task is done, ask duet-entry to run `duet-reach off <id>`.',
       ].join('\n'),
     );

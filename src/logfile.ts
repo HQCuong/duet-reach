@@ -1,10 +1,10 @@
-import { open, readFile, rename } from 'node:fs/promises';
+import { open, readFile, rename, stat } from 'node:fs/promises';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { isEnoent } from './errno.js';
 import { parseLog } from './logparse.js';
 import type { LogInfo } from './logparse.js';
 
-const DEFAULT_POLL_MS = 250;
+export const DEFAULT_POLL_MS = 250;
 
 async function readFrom(path: string, offset: number): Promise<string> {
   let handle;
@@ -33,14 +33,20 @@ export async function waitForConnected(
   fromOffset: number,
   timeoutMs: number,
   pollMs = DEFAULT_POLL_MS,
+  isReady = (info: LogInfo) => info.connected,
 ): Promise<LogInfo | null> {
   const deadline = Date.now() + timeoutMs;
   for (;;) {
     const info = parseLog(await readFrom(logPath, fromOffset), new Date());
-    if (info.connected) return info;
+    if (isReady(info)) return info;
     if (Date.now() >= deadline) return null;
     await sleep(pollMs);
   }
+}
+
+export async function logSize(logPath: string): Promise<number> {
+  const info = await stat(logPath).catch(() => undefined);
+  return info?.size ?? 0;
 }
 
 export function readLog(logPath: string): Promise<string> {

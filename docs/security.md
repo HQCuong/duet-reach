@@ -16,7 +16,10 @@ What duet-reach checks and what it doesn't protect. See also [locking down the e
 - `on` never records trust itself. Only `trust-confirm` does, see [Trusting a repo](#trusting-a-repo).
 - `on` refuses a relative `claudePath` or `env.PATH` entry, since each server runs inside its repo.
 - The config, plists, sidecars and logs folder are owner-only (folders `0700`, files `0600`).
-- Child processes are started with a fixed argument list and no shell.
+- Child processes (`launchctl` and `/bin/ps`) are started with a fixed argument list and no shell.
+- `reconnect --enable` adds one background job, off by default. It runs `duet-reach reconnect` every 5
+  minutes, which can only restart servers duet-reach already runs: it never turns a repo on or off or
+  trusts one. Like the other plists it is not in `~/Library/LaunchAgents`.
 - No network listener and no port are opened.
 - launchd plists live in the tool's state folder (`~/.local/state/duet-reach/`), never in
   `~/Library/LaunchAgents`.

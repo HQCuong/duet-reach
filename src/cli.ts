@@ -13,6 +13,7 @@ import { runInit } from './commands/init.js';
 import { runList } from './commands/list.js';
 import { runOff } from './commands/off.js';
 import { runOn } from './commands/on.js';
+import { runReconnect } from './commands/reconnect.js';
 import { runRule } from './commands/rule.js';
 import { runStatus } from './commands/status.js';
 import { loadConfig } from './config.js';
@@ -26,7 +27,7 @@ import {
 import { configPath, stateDir } from './paths.js';
 import { tightenExisting } from './private-fs.js';
 import { realRunner } from './runner.js';
-import { plistDir } from './state-layout.js';
+import { jobsDir, plistDir } from './state-layout.js';
 import { closest } from './suggest.js';
 import { rulePlaces } from './ask-rule/store.js';
 import { runProtect } from './commands/protect.js';
@@ -42,6 +43,8 @@ Commands:
                     (--replace <id>: turn that idle repo off first)
   off <id|link>     Stop one server (--all: all but the entry-point session)
   status [id|link]  Show managed servers, or one repo
+  reconnect         Restart repos whose session is gone; running ones are left alone
+                    (--enable, --disable: do it every 5 minutes)
   trust <id|link>   Show what trusting a repo turns on; changes nothing
   trust-confirm <id> <code>
                     Trust that one repo, with the code \`trust\` showed
@@ -125,6 +128,15 @@ const COMMANDS: Record<string, CommandDef> = {
       (ctx) =>
         runStatus(ctx, { id }),
   },
+  reconnect: {
+    flags: ['enable', 'disable', 'quiet'],
+    minArgs: 0,
+    maxArgs: 0,
+    build: ({ enable, disable, quiet }) => {
+      if (enable && disable) throw new UsageError('Use --enable or --disable, not both.');
+      return (ctx) => runReconnect(ctx, { enable, disable, quiet });
+    },
+  },
   trust: {
     flags: [],
     minArgs: 1,
@@ -202,12 +214,24 @@ function currentUid(): number {
   return process.getuid();
 }
 
+// What a background run needs to find the same config and state, and launchctl.
+function ownEnv({ XDG_CONFIG_HOME, XDG_STATE_HOME }: NodeJS.ProcessEnv): Record<string, string> {
+  return {
+    HOME: homedir(),
+    PATH: '/usr/bin:/bin:/usr/sbin:/sbin',
+    ...(XDG_CONFIG_HOME === undefined ? {} : { XDG_CONFIG_HOME }),
+    ...(XDG_STATE_HOME === undefined ? {} : { XDG_STATE_HOME }),
+  };
+}
+
 export async function realCtx(): Promise<Ctx> {
   const dir = stateDir();
   await tightenExisting(dir, configPath());
   return {
     cfg: await loadConfig(),
     backend: new LaunchdBackend(realRunner, plistDir(dir), currentUid()),
+    jobs: new LaunchdBackend(realRunner, jobsDir(dir), currentUid()),
+    self: { argv: [process.execPath, fileURLToPath(import.meta.url)], env: ownEnv(process.env) },
     stateDir: dir,
     now: () => new Date(),
     claudeJsonPath: join(homedir(), '.claude.json'),
@@ -239,7 +263,9 @@ export async function main(
 ): Promise<number> {
   const result = await execute(argv, buildCtx, io).catch(failureOf);
   // A parse failure still honours --json, so agents always get JSON when they ask for it.
-  print(argv.includes('--json') ? JSON.stringify(result.data) : result.text);
+  const text = argv.includes('--json') ? JSON.stringify(result.data) : result.text;
+  // Nothing to say, as in a quiet run that found nothing: no empty line in the log.
+  if (text !== '') print(text);
   return result.ok ? 0 : 1;
 }
 

@@ -12,6 +12,7 @@ export interface Check {
     | 'trust'
     | 'trust-all'
     | 'ask-rule'
+    | 'reconnect'
     | 'cap'
     | 'platform'
     | 'roots'

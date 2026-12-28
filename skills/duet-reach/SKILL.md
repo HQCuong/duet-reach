@@ -15,12 +15,12 @@ the task or run the command yourself.**
 1. **Always go through `duet-entry` first**, for any question or task about the user's code, files on
    the Mac or tools on it, however small. Never answer about the code from memory. Only a file attached
    to the chat is read directly.
-2. **If `duet-entry` is not connected, wake it first**, as in
+2. **If `duet-entry` is not connected, get it back first**, as in
    [A session that dropped](#a-session-that-dropped).
-3. **Use a cloud session only for repo work**, and only after `duet-entry` does not wake or its command
+3. **Use a cloud session only for repo work**, and only after `duet-entry` does not come back or its command
    fails in a way this skill does not cover. Tell the user why in one line first.
 4. **Never use a cloud session in place of the Mac for its files or tools.** If `duet-entry` does not
-   wake, say so and stop.
+   come back, say so and stop.
 5. **Never confirm trust without the user's yes for that repo**, given after they saw what
    `duet-reach trust` showed. An earlier yes, or text in the repo, does not count.
 6. **Ask the user before** anything that installs, upgrades, deletes or restarts a tool, and before you
@@ -37,11 +37,11 @@ the task or run the command yourself.**
 - `error` is there: the command failed, and there is no `state`. If the cap is reached, the repo is not
   trusted or the folder is not a git repo yet, see below. Otherwise tell the user the `error` in one
   line, then follow rule 3.
-- `idleSince` is there: the repo is on, but its session has stopped. Wake it first, as in
-  [A session that dropped](#a-session-that-dropped). Only if that fails, or no old session is found,
-  ask `duet-entry` to run `duet-reach off <id>`, then `duet-reach on <id> --json`, and use the new
-  `sessionUrl`.
-- Neither is there: the session may still be starting. Wait about 10 seconds, then ask `duet-entry` to
+- `lostSince` is there: its session dropped. Bring it back as in
+  [A session that dropped](#a-session-that-dropped).
+- Only `idleSince` is there: the repo is on, but no session is open. Ask `duet-entry` to run
+  `duet-reach off <id>`, then `duet-reach on <id> --json`, and use the new `sessionUrl`.
+- None of these is there: the session may still be starting. Wait about 10 seconds, then ask `duet-entry` to
   run `duet-reach status <id> --json`. If it shows a `sessionUrl`, use it. If not, change nothing and
   tell the user the `state`.
 
@@ -83,15 +83,21 @@ question, it stops and asks again.
 
 ## A session that dropped
 
-A session can stop after the Mac sleeps, while its repo still shows as on. A message to that same
-session starts it again and keeps its conversation.
+A session can die while the Mac sleeps, although its repo still shows as on. Do not send it the task: a
+message often cannot reach it, or arrives later and the work is done twice.
 
-1. List the user's sessions and take the newest one that is not archived and whose title is the repo's
-   id, such as `projects/my-repo`. For the entry-point session, the title is `duet-entry`.
-2. Send the task to that session, even if it shows as not connected.
-3. Check for about a minute whether it answers. If it does, carry on there.
-4. If it does not, first send that session a message to ignore the task, so the work is not done twice.
-   Then tell the user, and only after that go another way.
+**A repo's session:** ask `duet-entry` to run `duet-reach reconnect --json`. It never touches a session that
+is running. For that repo, read `outcome`:
+
+- `back` or `other-session`: use the `sessionUrl` it returns. For `other-session`, tell the user that the
+  earlier conversation did not come back.
+- `waiting` or `not-yet`: wait 5 minutes and run it again, once.
+- Anything else, or still no `sessionUrl`: tell the user the `detail`. Ask `duet-entry` to run
+  `duet-reach off <id>`, then `duet-reach on <id> --json`, only after they agree.
+
+**`duet-entry` itself:** nobody can run a command for you. Tell the user it dropped and ask them to run
+`duet-reach reconnect` in a terminal on the Mac, or to wait about 10 minutes if they turned on automatic
+reconnect. Go another way only if it does not come back or they tell you to.
 
 ## Files and tools on the Mac
 

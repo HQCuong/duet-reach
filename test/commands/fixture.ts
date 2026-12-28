@@ -25,6 +25,7 @@ export interface Fixture {
   claudeJsonPath: string;
   claudePath: string;
   fake: FakeBackend;
+  jobs: FakeBackend;
   appPath: string;
   appLabel: string;
   webPath: string;
@@ -52,6 +53,7 @@ export async function createFixture(): Promise<Fixture> {
   const webPath = await makeRepo(root, 'x/web');
   await makeRepo(root, 'y/web');
   const fake = new FakeBackend();
+  const jobs = new FakeBackend();
   const f: Fixture = {
     tmp,
     root,
@@ -59,6 +61,7 @@ export async function createFixture(): Promise<Fixture> {
     claudeJsonPath: join(tmp, 'claude.json'),
     claudePath,
     fake,
+    jobs,
     appPath,
     appLabel: labelFor('root/team/app', appPath),
     webPath,
@@ -68,6 +71,8 @@ export async function createFixture(): Promise<Fixture> {
       return {
         cfg,
         backend: fake,
+        jobs,
+        self: { argv: [claudePath, claudePath], env: { HOME: tmp } },
         stateDir: f.stateDir,
         now: () => NOW,
         claudeJsonPath: f.claudeJsonPath,

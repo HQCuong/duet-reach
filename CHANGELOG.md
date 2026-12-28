@@ -7,6 +7,20 @@ releases may include breaking changes, which are always called out below.
 
 ## [Unreleased]
 
+### Added
+
+- `duet-reach reconnect` restarts, in place, a repo whose session died, for example while the Mac slept. It
+  never touches a session that runs, and does nothing when in doubt.
+- `duet-reach reconnect --enable` does that every 5 minutes, the entry-point session included. It is off
+  until you turn it on; `--disable` turns it off. Turn it off before you uninstall.
+- `status` tells a lost session from an idle repo: `(session lost)`, and `lostSince` and `reconnectGaveUp`
+  in the JSON. `doctor` says whether automatic reconnect is on.
+
+### Changed
+
+- The skill, the guide and `duet-reach rule` no longer say to message a session that dropped: in practice a
+  message often can't reach it. They use `duet-reach reconnect`. Update your copy of the skill.
+
 ## [0.6.0] - 2026-12-25
 
 ### Added

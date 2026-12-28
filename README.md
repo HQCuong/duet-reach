@@ -82,6 +82,7 @@ talk to Duet.
 
 - **Your Mac must be awake and logged in**, with `duet-entry` running.
 - **After a restart, everything is off.** Start `duet-entry` again; nothing else starts by itself.
+- **A session can drop while the Mac sleeps.** `duet-reach reconnect --enable` makes duet-reach bring it back.
 - **Nothing is turned off behind your back.** At the limit, duet-reach suggests an idle repo and waits
   for you.
 - **Whoever controls your claude.ai account can reach these repos.** Use two-factor authentication, and

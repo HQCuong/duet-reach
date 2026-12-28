@@ -11,6 +11,7 @@ import { failed } from './context.js';
 import type { Ctx, Result } from './context.js';
 import { entryChecks } from './entry.js';
 import { askRuleCheck } from './protect.js';
+import { reconnectCheck } from './reconnect.js';
 
 export type DoctorArgs = Record<string, never>;
 
@@ -87,6 +88,7 @@ export async function runDoctor(ctx: Ctx, _args: DoctorArgs): Promise<Result> {
     ...(await entryChecks(ctx)),
     ...(await loadedTrustChecks(ctx, trust)),
     await askRuleWarning(ctx),
+    await reconnectCheck(ctx),
     await allReposTrustCheck(ctx, trust),
   ]);
 }

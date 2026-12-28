@@ -7,6 +7,7 @@ import type { Runner } from '../runner.js';
 import { LABEL_PREFIX } from './label.js';
 import { parseLaunchctlPrint } from './launchctl-print.js';
 import { renderPlist } from './plist.js';
+import { hasChildProcess } from './processes.js';
 import type { Backend, ServiceSpec, ServiceStatus } from './types.js';
 
 // Observed on macOS: bootout of an unknown label exits 3 ("No such process");
@@ -44,6 +45,16 @@ export class LaunchdBackend implements Backend {
       throw new LaunchctlError('bootout', result.code, result.stderr);
     }
     await rm(this.plistPath(label), { force: true });
+  }
+
+  async restart(label: string): Promise<void> {
+    // SIGTERM, as `bootout` sends: the server closes in order and keeps its sessions to reconnect.
+    const result = await this.launchctl(['kill', 'SIGTERM', `gui/${this.uid}/${label}`]);
+    if (result.code !== 0) throw new LaunchctlError('kill', result.code, result.stderr);
+  }
+
+  hasChild(pid: number): Promise<boolean | undefined> {
+    return hasChildProcess(this.runner, pid);
   }
 
   async status(label: string): Promise<ServiceStatus> {

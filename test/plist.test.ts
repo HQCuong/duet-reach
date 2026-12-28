@@ -29,6 +29,12 @@ describe('labelFor', () => {
 });
 
 describe('renderPlist', () => {
+  test('a job that runs every so often is not kept running', () => {
+    const xml = renderPlist({ ...SPEC, everySeconds: 300 });
+    expect(xml).toContain('<key>StartInterval</key>\n  <integer>300</integer>');
+    expect(xml).not.toContain('KeepAlive');
+  });
+
   test('escapes spaces and XML specials', () => {
     const xml = renderPlist(SPEC);
     expect(xml).toContain('<string>/Users/x/My Apps 2.0/a&amp;b</string>');

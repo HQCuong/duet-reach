@@ -81,6 +81,17 @@ version? Run `duet-reach protect` once to get it.
 
 `init` also saves `claudePath` and `env` (the `PATH` and `HOME` the servers get).
 
+## Reconnect by itself
+
+A session can drop while the Mac sleeps. To have duet-reach bring it back, turn this on once:
+
+```sh
+duet-reach reconnect --enable     # --disable turns it off
+```
+
+It checks every 5 minutes while the Mac is awake and never touches a session that runs. See
+[what it does exactly](./commands.md#what-happens-behind-a-command).
+
 ## Update
 
 ```sh
@@ -94,11 +105,15 @@ are on keep running.
 
 ```sh
 duet-reach off --all
-duet-reach protect --remove           # first, while duet-reach is still installed
+duet-reach reconnect --disable        # first, while duet-reach is still installed: the background check
+duet-reach protect --remove           # and the ask rule
 duet-reach off projects/duet-entry    # only if the entry-point session runs in the background
 npm rm -g duet-reach
 rm -r ~/.config/duet-reach ~/.local/state/duet-reach
 ```
+
+`off --all` leaves the background check on, so turn it off as shown. If duet-reach is already gone, run
+`launchctl bootout gui/$(id -u)/dev.duetreach.reconnect`; it also ends with a reboot.
 
 `protect --remove` takes out the `ask` rule duet-reach added to `~/.claude/settings.json`. It leaves the
 rule in place if duet-reach didn't add it. If duet-reach is already gone, delete `Bash(*trust-confirm*)` from `permissions.ask` in
